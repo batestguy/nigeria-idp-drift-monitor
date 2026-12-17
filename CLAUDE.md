@@ -56,8 +56,15 @@ Unchanged: DVC, MLflow `candidate` / `production` aliases, `dtmapi==0.2.1`, Duck
 - **No state on the Render disk.** The Render deploy only reads from the repo; its filesystem is wiped on restart.
 - **No raw DTM data in a public remote until the DTM/IOM terms of use are checked.** If republishing is not allowed, raw bronze/silver goes to a private remote and users fetch it with their own key.
 
-## To fill in once code exists
+## Environment and commands
 
-- Environment: Python 3.12 managed by `uv`, lockfile `uv.lock` at the repo root (decided, not yet created). Do not install into an unchecked environment.
-- Before stage 1 code: run `uv pip index versions dtmapi evidently mlflow` and re-check the DagsHub, Render and DTM terms pages live (list in `docs/tooling-decisions.md`).
-- Exact commands: install, lint, type-check, full test run, single test (e.g. `pytest path::test_name`), `dvc repro`, MLflow UI, `docker-compose up`.
+- **Pinned environment:** Python 3.12 (`.python-version`), managed by `uv`, lockfile `uv.lock`, project venv at `.venv/` inside the repo (on drive D). Package `dtm_sentinel` lives in `src/`. Always go through `uv run` / `uv add`; never `pip install` or a bare `python` from PATH (PATH resolves to other Pythons on this machine).
+- **Leave uv's global settings at their defaults** (owner's decision): do not move its cache or Python install folders. Project files, data and outputs stay on drive D.
+- **Git identity:** this repo's local git config uses the owner's GitHub no-reply email. Never commit with a personal email; see `docs/decision-log.md`.
+- Install / sync: `uv sync`
+- Add a package: `uv add <name>` (dev tool: `uv add --dev <name>`)
+- Lint: `uv run ruff check .` · Format: `uv run ruff format .`
+- Type-check: `uv run mypy src`
+- Tests: `uv run pytest` · Single test: `uv run pytest tests/test_x.py::test_name`
+- Versions checked 2026-12-17 on PyPI: dtmapi 0.2.1, evidently 0.7.23, mlflow 3.18.1, all support Python 3.12. evidently and mlflow are added in their own stages.
+- Still to fill in: `dvc repro`, MLflow UI, `docker-compose up`. Before relying on them, re-check the DagsHub, Render and DTM terms pages live (list in `docs/tooling-decisions.md`).
