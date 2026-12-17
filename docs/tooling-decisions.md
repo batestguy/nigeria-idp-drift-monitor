@@ -2,7 +2,7 @@
 
 **Decided:** 2026-12-17. **Sources accessed:** 2026-12-17, by web search. Search summaries were read; the linked pages themselves were **not** opened one by one, so every figure below is "as reported by the search", not confirmed live. See [Verify before relying](#verify-before-relying).
 
-`MLflowproject.txt` is the original plan and is left unchanged. This note records what changed and why. Where this note and the original plan disagree, this note wins.
+This note records what changed and why. On the owner's request, `MLflowproject.txt` was then updated to match it (same date; the git history keeps the original). Where the two disagree, this note wins.
 
 ## Summary
 
@@ -62,6 +62,21 @@ Evidently, pinned to a 0.7.x release, produces the HTML/JSON drift reports that 
 **Why.** Evidently's drift presets run distribution tests over a column of rows. One DTM round has at most about 37 rows at state level (36 states + FCT) and at most about 774 at LGA level, and DTM covers only part of the country, so the real counts are smaller. Tests on that few rows give unstable answers. A per-unit score is also easier to explain to a reviewer. This reasoning is the project's own judgement, not a sourced finding.
 
 **Sources (versions only).** <https://github.com/evidentlyai/evidently>; <https://pypi.org/p/evidently>. Accessed 2026-12-17. Search results mentioned releases 0.7.11 and 0.7.17, and an announced (undated) simplification of the open-source API. The current latest version is **not confirmed**.
+
+#### 4a. Expected-value method: A vs B, chosen by backtest (added 2026-12-17)
+
+The change score needs an expected value for each unit in the new round. Stage 3 builds two candidates and picks one by backtest:
+
+- **A, naive (last value).** Expected = the unit's value in its previous round. Tolerance = the unit's typical round-to-round change in the reference window.
+- **B, trend per day.** Expected = previous value + recent trend × days since the previous round. The trend is the change per day (not per round) over the last few rounds in the reference window, so uneven gaps between rounds are handled. Tolerance widens with the gap, starting from the random-walk assumption that spread grows with the square root of elapsed days; this assumption is itself checked in the backtest.
+
+**Backtest.** Rolling origin: for each past round *t*, fit using only rounds before *t*, score round *t*, compare. Report for each method: the error of the expected value (median absolute error, per unit and overall), the alert rate on rounds with no known event, and the alert rate on rounds with a documented event (if a labelled list of events can be assembled; otherwise say so). The winner, the loser's scores and the rule used to choose are logged to MLflow and written in the threshold policy. A stays as the fallback whenever a unit has too few past rounds for B (minimum to be set in stage 3).
+
+**Later option: method C.** After the pipeline works end to end, add a local-level state-space model (Kalman filter), which handles uneven gaps natively and separates real movement from survey noise, optionally with partial pooling across units (multilevel). It enters the same backtest and is kept only if it beats A and B.
+
+**Not a forecasting product.** The expected value is used only inside the alert rule and is not published as a prediction (scope fence unchanged).
+
+**Sources.** None: a design choice.
 
 ### 5. Reviewer input = CLI command
 

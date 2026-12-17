@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-**No code yet.** The repository holds `MLflowproject.txt` (the full original plan) and `docs/tooling-decisions.md` (tool changes decided since). It is a git repository (branch `main`). There are no build, lint or test commands to run. Update this file with real commands as soon as the first stage lands (see "To fill in" below).
+**No code yet.** The repository holds `MLflowproject.txt` (the full plan, updated 2026-12-17 to include the tool decisions) and `docs/tooling-decisions.md` (the reasons and sources behind those decisions). It is a git repository (branch `main`). There are no build, lint or test commands to run. Update this file with real commands as soon as the first stage lands (see "To fill in" below).
 
 ## What this project is
 
@@ -26,7 +26,7 @@ The owner is learning MLOps, coming from a statistics / data-science background.
 
 1. **ingest**: a thin `DtMSource` wrapper around `dtmapi`. Nothing else calls the API directly. A Pydantic data contract covers required columns, admin codes, round numbers, numeric coercion and null policy. A round-existence check compares against a stored state file and exits cleanly with "no new round." Validation gates (missing Admin2 codes, round gaps, non-monotonic dates, duplicate keys) fail loudly and stop the run.
 2. **store**: bronze (immutable raw Parquet named by round + retrieval date + hash) and silver (DuckDB SQL: deduplicated, normalised names, one row per `(round, admin_code)`). DVC tracks snapshots. Each run writes a `lineage.json` with round, retrieval timestamp, row counts, schema hash and git commit. A `dvc repro` pipeline rebuilds everything from a clean checkout.
-3. **baseline**: gold features per admin unit per round (totals, delta vs previous round, sex share, dominant driver, reporting completeness). It also builds a versioned reference window and thresholds calibrated on historical variation. The threshold policy is written down in the repo.
+3. **baseline**: gold features per admin unit per round (totals, delta vs previous round, sex share, dominant driver, reporting completeness). It also builds a versioned reference window and thresholds calibrated on historical variation. The threshold policy is written down in the repo. The expected value behind the change score is chosen by a rolling backtest between **A** (last round's value) and **B** (recent trend per day × days since last round, tolerance widening with the gap), with a later optional method **C** (local-level state-space model); see decision 4a in `docs/tooling-decisions.md`. It is never published as a forecast.
 4. **train**: a simple detector (isolation forest or thresholded change score) logged to MLflow with the DVC snapshot hash, `dtmapi` version, Python version and lockfile. Registry aliases `candidate` / `production`, at least three versions, and a one-command rollback.
 5. **drift**: Evidently presets per new round against the reference, mapped to a plain-language summary. Review gate `PENDING_REVIEW → CONFIRMED | DISMISSED`, with reviewer ID, timestamp and rationale, written to an **append-only** audit log (JSONL or SQLite). Never overwrite past decisions.
 6. **serve**: FastAPI with `/health` and `/drift-status/{state}`, plus a pending-review view. Docker, with `docker-compose up` running ingest → drift → report end to end. A runbook for a non-technical operations officer.
@@ -40,7 +40,7 @@ Full reasons, sources and open checks: `docs/tooling-decisions.md`. Where it dis
 1. **Records in the repo.** The scheduled Action commits `state/latest_round.json`, the append-only audit log (JSONL) and `lineage.json`.
 2. **Status page on GitHub Pages**, rebuilt after each run. FastAPI + Docker for the local `docker-compose up` demo. A read-only Render deploy comes near the end.
 3. **DagsHub, public repo**: hosted MLflow + DVC remote.
-4. **Alerts = per-unit change score** against each unit's reference window, thresholds written down (stage 3). Evidently 0.7.x (pinned) only renders HTML/JSON reports; it does not decide alerts.
+4. **Alerts = per-unit change score** against each unit's reference window, thresholds written down (stage 3); expected value picked by backtest, A vs B (decision 4a). Evidently 0.7.x (pinned) only renders HTML/JSON reports; it does not decide alerts.
 5. **Reviewer input = CLI command** that appends a CONFIRMED / DISMISSED / annotation event (reviewer ID, UTC timestamp, rationale) and commits it.
 6. **Keepalive step** in the scheduled workflow against GitHub's 60-day inactivity shutdown; documented in the README.
 7. **`uv` + `uv.lock`, Python 3.12**, installable unpublished package.

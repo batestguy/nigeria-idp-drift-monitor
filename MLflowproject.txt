@@ -9,6 +9,9 @@ So the contribution shifts — and gets stronger. You do not rebuild the client.
 
 Also: Nigeria DTM is round-based and irregular, not weekly. North-East reports run to Round 51 (October 2025) and Round 52 (May 2026); North-Central/North-West have their own round series (Round 18, February 2026). That irregularity is a feature for this project: you cannot assume a fixed schedule, so the pipeline must detect "a new round exists" rather than "it is Monday."
 
+Update, 2026-12-17: free-tier tool decisions
+After a round of research on free tools, eight decisions (plus the A vs B backtest in Stage 3) were approved and folded into the stages below. Full reasons, sources, access dates and a "verify before relying" list are in docs/tooling-decisions.md. In short: (1) saved records (round state, audit log, lineage) are committed to the repo by the scheduled Action; (2) status page on GitHub Pages, FastAPI + Docker for the local demo, a read-only Render deploy near the end; (3) DagsHub public repo for hosted MLflow + DVC remote, with no raw DTM data in public until the DTM/IOM terms of use are checked; (4) alerts come from a per-unit change score, Evidently only renders reports; (5) reviewer decisions entered by a CLI command; (6) keepalive step against GitHub's 60-day shutdown; (7) uv + lockfile, Python 3.12; (8) ntfy push notifications.
+
 Stage 1 — Ingestion and data contract
 Name: ingest — round-aware DTM ingestion with a schema contract.
 
@@ -16,7 +19,7 @@ Data: Nigeria IDP figures at Admin 0/1/2 from the DTM API v3, pulled via dtmapi 
 
 Goal: one command fetches the latest available rounds, detects whether a genuinely new round exists, and validates the response against a declared schema before anything downstream sees it. If the API changes shape or an LGA disappears, the pipeline fails loudly and stops, rather than silently training on corrupted data.
 
-Tools: Python, dtmapi, Pydantic (schema models), tenacity or built-in retry config, pytest with mocked responses, python-dotenv.
+Tools: Python 3.12 managed with uv and a committed lockfile (uv.lock), the project laid out as an installable but unpublished package; dtmapi (pinned 0.2.1, API v3 by default), Pydantic (schema models), tenacity or built-in retry config, pytest with mocked responses, python-dotenv.
 
 Phases:
 
@@ -24,7 +27,7 @@ Wrap dtmapi in a thin DtMSource class so the rest of the pipeline never talks to
 
 Define a Pydantic contract: required columns, admin-level codes, round numbers, numeric coercion, null policy.
 
-Add a round-existence check: query the latest round number, compare to a stored state file; exit cleanly with "no new round" if unchanged.
+Add a round-existence check: query the latest round number, compare to a stored state file (state/latest_round.json, committed to the repo, one entry per round series); exit cleanly with "no new round" if unchanged.
 
 Add validation gates: missing Admin2 codes, round gaps, non-monotonic dates, duplicate keys.
 
@@ -49,11 +52,13 @@ dvc init, dvc add each snapshot, commit the .dvc pointer alongside the code chan
 
 Build silver tables in DuckDB SQL: dedupe, normalize admin names, enforce one row per (round, admin_code).
 
-Record a lineage.json per run: round number, retrieval timestamp, row counts, schema hash, Git commit.
+Record a lineage.json per run: round number, retrieval timestamp, row counts, schema hash, Git commit. It is committed to the repo (small text), while the data files go through DVC.
+
+Use DagsHub as the DVC remote. Before pushing any raw bronze/silver data to a public remote, read the DTM/IOM terms of use; if republishing raw figures is not allowed, keep raw data in a private remote and let users fetch it with their own key.
 
 Add a dvc repro stage so the whole pipeline is reproducible from a clean checkout.
 
-Free-tier alternatives to research: lakeFS (Git-like branches and atomic merges on object storage — now under the same organisation as DVC, worth comparing); Delta Lake open source if you want ACID tables and time travel; DuckLake (MIT-licensed DuckDB extension giving ACID, snapshots and schema evolution over Parquet without a server); plain git-lfs if you want to avoid DVC entirely.
+Free-tier alternatives to research: lakeFS (Git-like branches and atomic merges on object storage — now under the same organisation as DVC, worth comparing); Delta Lake open source if you want ACID tables and time travel; DuckLake (MIT-licensed DuckDB extension giving ACID, snapshots and schema evolution over Parquet without a server); plain git-lfs if you want to avoid DVC entirely. Decision (2026-12-17): DVC stays (now stewarded by lakeFS, stated backward compatible); DuckLake 1.0 is noted as an alternative and not adopted.
 
 Stage 3 — Drift baseline and gold layer
 Name: baseline — define "normal" before you can detect "abnormal."
@@ -62,13 +67,17 @@ Data: silver Admin 1/2 tables across historical rounds; derived per-state, per-L
 
 Goal: produce a reference distribution and a calibrated threshold per admin unit, so drift detection is a defined test rather than a vague feeling. This is the stage most portfolio projects skip, and it is the one that makes the next stage credible.
 
-Tools: DuckDB, pandas/Polars, evidently (for the reference/current dataset abstraction), matplotlib or Plotly for baseline plots.
+Tools: DuckDB, pandas/Polars, evidently 0.7.x pinned (for the reference/current dataset abstraction and reports only), matplotlib or Plotly for baseline plots.
 
 Phases:
 
 Build gold features: per admin unit, per round — total IDPs, delta vs previous round, share by sex, dominant displacement driver, reporting completeness.
 
 Select a reference window (e.g., the prior N rounds) per state and persist it as a versioned reference dataset.
+
+Choose the expected value behind the change score by backtest. Method A: expect last round's value. Method B: expect last round's value plus the recent trend per day times the days since the last round, with the tolerance widening as the gap grows (starting from the random-walk assumption that spread grows with the square root of elapsed days). Rolling backtest: for each past round, fit only on earlier rounds, then compare methods on error of the expected value and on alert rates. Log the winner, the loser's scores and the choosing rule to MLflow. Fall back to A where a unit has too few past rounds for B. The expected value is used only inside the alert rule and is never published as a forecast.
+
+Later option, after the pipeline works end to end: method C, a local-level state-space model (Kalman filter) that handles uneven gaps natively and separates real movement from survey noise, optionally with partial pooling across admin units (multilevel). Add it to the same backtest; keep it only if it beats A and B.
 
 Calibrate thresholds using historical variation, not a guess: what magnitude of change would have flagged a real operational event, and what would have been noise?
 
@@ -83,7 +92,7 @@ Data: gold feature tables from a pinned DVC snapshot.
 
 Goal: a model that flags admin units whose displacement profile has shifted beyond threshold — and, more importantly, a registry where every version carries its data snapshot, code commit, metrics and environment. A simple model with perfect lineage beats a fancy model with none.
 
-Tools: scikit-learn (or a simple statistical detector), MLflow for tracking and model registry (Apache 2.0, free, with a model registry and artifact logging), DagsHub as a free hosted MLflow server if you do not want to self-host.
+Tools: scikit-learn (or a simple statistical detector), MLflow for tracking and model registry (Apache 2.0, free, with a model registry and artifact logging), DagsHub as the hosted MLflow server (decided: public repo, because private repos on the free plan are reported to be capped at about 100 tracked experiments).
 
 Phases:
 
@@ -97,7 +106,7 @@ Add a rollback procedure: "promote previous version" must be one command, docume
 
 Log the exact dtmapi version, Python version and dependency lockfile as run artifacts.
 
-Free-tier alternatives to research: Weights & Biases free personal tier (experiment tracking, sweeps, dashboards; free tier has seat and storage caps worth verifying against current terms); DagsHub free Individual plan (hosted MLflow, unlimited public repos, 100 private tracked experiments, 20GB storage); ZenML free tier as a pipeline/registry layer; self-hosted MLflow on Render or Fly.io if you want the ops experience on your CV.
+Free-tier alternatives to research: Weights & Biases free personal tier (experiment tracking, sweeps, dashboards; free tier has seat and storage caps worth verifying against current terms); DagsHub free Individual plan (hosted MLflow, unlimited public repos, 100 private tracked experiments; storage reported as 200GB on DagsHub's plans page but 20GB in a third-party review, unconfirmed); ZenML free tier as a pipeline/registry layer; self-hosted MLflow on Render or Fly.io if you want the ops experience on your CV.
 
 Stage 5 — Drift detection and the human review gate
 Name: drift — the stage that makes this an NGO MLOps project rather than a generic one.
@@ -106,15 +115,15 @@ Data: the latest round's gold features vs the persisted reference window; the li
 
 Goal: when a state or LGA moves outside threshold, generate a plain-language report and route it to a human reviewer before any alert status is assigned. The reviewer's decision — confirm, dismiss, or annotate — is recorded as an audit event, not silently overwritten.
 
-Tools: Evidently (DataDriftPreset, DataSummaryPreset, reports as HTML/JSON), plus a small review queue (a JSONL or SQLite audit log is enough), and a webhook or email notification.
+Tools: the per-unit change score from Stage 3 decides alerts; Evidently (DataDriftPreset, DataSummaryPreset, reports as HTML/JSON) produces the reports beside them but does not decide alerts, because one round has too few rows (at most about 37 states and about 774 LGAs, fewer in DTM coverage) for its statistical tests. Review queue: an append-only JSONL audit log committed to the repo. Notification: ntfy push from GitHub Actions when an alert enters PENDING_REVIEW.
 
 Phases:
 
-Run the drift preset per new round against the reference; persist the report as an artifact.
+Score each admin unit in the new round against its reference with the Stage 3 change score; run the Evidently preset alongside and persist the report as an artifact.
 
 Map the report to a human-readable summary: which state, which indicator, how far outside the baseline, what the last confirmed value was.
 
-Implement the gate: PENDING_REVIEW → CONFIRMED / DISMISSED, with reviewer ID, timestamp and free-text rationale.
+Implement the gate: PENDING_REVIEW → CONFIRMED / DISMISSED, with reviewer ID, timestamp and free-text rationale. The reviewer records a decision with a CLI command that appends the event (or an annotation) to the audit log and commits it. A GitHub issue form is out of scope for now.
 
 Log every transition in an append-only audit file; expose the current state via the service in Stage 6.
 
@@ -130,6 +139,8 @@ Data: latest drift status, audit log, round metadata.
 Goal: /health and /drift-status/{state} return the current status, the last report, and whether a human decision is pending. Alongside it, a one-page runbook: what the system does, what a drift alert means, who to escalate to, where to look when something is wrong.
 
 Tools: FastAPI, Docker, and a free host. Render's free tier (512MB, 0.1 CPU, sleeps after 15 idle minutes, no card) and Railway's free plan are the practical starting points; Fly.io is viable with a card.
+
+Decision (2026-12-17): the operator-facing status page is a static GitHub Pages site, rebuilt by Actions after each run, so it never sleeps. FastAPI + Docker serve the local docker-compose demo. Near the end, add a read-only Render deploy of the FastAPI service: it reads only from the repo and stores nothing, because Render's free filesystem is wiped on restart and its free Postgres is deleted after 30 days plus a grace period.
 
 Phases:
 
@@ -158,7 +169,9 @@ CI workflow: lint, type-check, pytest with mocked API responses.
 
 Scheduled workflow: daily check for a new round; exit early if none.
 
-On new round: ingest → validate → DVC add → drift → report → update audit log.
+On new round: ingest → validate → DVC add → drift → report → update audit log → commit state, audit log and lineage.json back to the repo → rebuild the GitHub Pages status page → ntfy push if any alert is PENDING_REVIEW.
+
+Add a keepalive step (for example the keepalive-workflow action) so the scheduled workflow is not disabled after 60 days without repository activity.
 
 Publish artifacts (drift report, lineage JSON) and surface failures as notifications.
 
@@ -190,7 +203,7 @@ Record a 3-minute screen walkthrough for recruiters who will not clone anything.
 Free-tier alternatives to research: Zenodo for a free DOI; GitHub Pages for a project landing page; Hugging Face Hub to host the model card and artifacts if you want discoverability; DagsHub to host the repo with integrated MLflow and DVC in one place.
 
 The scope fence (state this in the README)
-Not a forecasting model. A monitored, auditable drift detector is the deliverable.
+Not a forecasting model. A monitored, auditable drift detector is the deliverable. (Stage 3 computes an expected value per unit to score change against, chosen by backtest; it is internal to the alert rule and never published as a prediction.)
 
 Not a Python API client. The official dtmapi package is the client; your contribution is the pipeline above it.
 
