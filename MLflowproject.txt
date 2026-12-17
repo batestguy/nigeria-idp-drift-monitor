@@ -1,0 +1,203 @@
+Project: DTM Sentinel — an MLOps pipeline for IDP displacement drift monitoring in Nigeria
+Project type: MLOps portfolio project (not a modelling project).
+One-line thesis: use the official IOM DTM Python client as the data source, and build the layer the humanitarian sector actually lacks — a versioned, monitored, human-gated pipeline that tells an operations officer when a displacement figure has moved outside its expected range, and why.
+
+One correction before the stages
+Our earlier plan assumed you would build a Python client because only an R package existed. That is no longer true. The DTM team now ships an official Python package, dtmapi, on PyPI, supporting both v2 and v3, with DTMApi(subscription_key=...), built-in retries and timeout, and pandas output. API v3 (August 2025) adds drivers of displacement, sex disaggregation, origin of displacement, and P-coded administrative boundaries.
+
+So the contribution shifts — and gets stronger. You do not rebuild the client. You build the pipeline, contract, governance and monitoring layer on top of it, which is exactly what NGO MLOps job descriptions ask for: CI/CD, reproducibility, versioning, rollback, drift detection, alerting.
+
+Also: Nigeria DTM is round-based and irregular, not weekly. North-East reports run to Round 51 (October 2025) and Round 52 (May 2026); North-Central/North-West have their own round series (Round 18, February 2026). That irregularity is a feature for this project: you cannot assume a fixed schedule, so the pipeline must detect "a new round exists" rather than "it is Monday."
+
+Stage 1 — Ingestion and data contract
+Name: ingest — round-aware DTM ingestion with a schema contract.
+
+Data: Nigeria IDP figures at Admin 0/1/2 from the DTM API v3, pulled via dtmapi (get_idp_admin0_data, get_idp_admin1_data, get_idp_admin2_data, filtering by CountryName, Admin1Name, FromRoundNumber, date range). Subscription key loaded from an environment variable, never committed.
+
+Goal: one command fetches the latest available rounds, detects whether a genuinely new round exists, and validates the response against a declared schema before anything downstream sees it. If the API changes shape or an LGA disappears, the pipeline fails loudly and stops, rather than silently training on corrupted data.
+
+Tools: Python, dtmapi, Pydantic (schema models), tenacity or built-in retry config, pytest with mocked responses, python-dotenv.
+
+Phases:
+
+Wrap dtmapi in a thin DtMSource class so the rest of the pipeline never talks to the API directly (swap-ability).
+
+Define a Pydantic contract: required columns, admin-level codes, round numbers, numeric coercion, null policy.
+
+Add a round-existence check: query the latest round number, compare to a stored state file; exit cleanly with "no new round" if unchanged.
+
+Add validation gates: missing Admin2 codes, round gaps, non-monotonic dates, duplicate keys.
+
+Tests with recorded fixtures; CI runs without a live API key.
+
+Free-tier alternatives to research: httpx + manual retry instead of dtmapi if you want full control; pandera instead of Pydantic for dataframe-level contracts; vcrpy for recorded API fixtures; great_expectations (open source) if you want a more formal data-quality layer.
+
+Stage 2 — Versioned storage and lineage
+Name: store — bronze/silver layering with exact snapshot provenance.
+
+Data: raw API payloads (bronze), validated and deduplicated Admin 1/2 tables (silver), partitioned by round and admin level.
+
+Goal: every model you ever train is traceable to a specific DTM round and a specific retrieval timestamp. When a drift alert fires, you can answer "which data trained the live model?" in one query.
+
+Tools: Parquet as the storage format, DuckDB as the query engine, DVC for data versioning (DVC commits small manifests into Git and fingerprints the actual files), Git for code. DuckDB on Parquet is explicitly the right call for "small and medium data that still wants open format" — it beats running Spark for this volume.
+
+Phases:
+
+Write bronze payloads as immutable Parquet files named by round + retrieval_date + hash.
+
+dvc init, dvc add each snapshot, commit the .dvc pointer alongside the code change.
+
+Build silver tables in DuckDB SQL: dedupe, normalize admin names, enforce one row per (round, admin_code).
+
+Record a lineage.json per run: round number, retrieval timestamp, row counts, schema hash, Git commit.
+
+Add a dvc repro stage so the whole pipeline is reproducible from a clean checkout.
+
+Free-tier alternatives to research: lakeFS (Git-like branches and atomic merges on object storage — now under the same organisation as DVC, worth comparing); Delta Lake open source if you want ACID tables and time travel; DuckLake (MIT-licensed DuckDB extension giving ACID, snapshots and schema evolution over Parquet without a server); plain git-lfs if you want to avoid DVC entirely.
+
+Stage 3 — Drift baseline and gold layer
+Name: baseline — define "normal" before you can detect "abnormal."
+
+Data: silver Admin 1/2 tables across historical rounds; derived per-state, per-LGA series of total IDPs, returns, and (from v3) sex/origin/driver breakdowns.
+
+Goal: produce a reference distribution and a calibrated threshold per admin unit, so drift detection is a defined test rather than a vague feeling. This is the stage most portfolio projects skip, and it is the one that makes the next stage credible.
+
+Tools: DuckDB, pandas/Polars, evidently (for the reference/current dataset abstraction), matplotlib or Plotly for baseline plots.
+
+Phases:
+
+Build gold features: per admin unit, per round — total IDPs, delta vs previous round, share by sex, dominant displacement driver, reporting completeness.
+
+Select a reference window (e.g., the prior N rounds) per state and persist it as a versioned reference dataset.
+
+Calibrate thresholds using historical variation, not a guess: what magnitude of change would have flagged a real operational event, and what would have been noise?
+
+Write the threshold policy down in the repo — this document is what a reviewer reads to judge your judgment.
+
+Free-tier alternatives to research: Evidently OSS (Apache 2.0, free, 100+ metrics, data drift and data quality presets, reports and test suites); Arize Phoenix (open source, local-first) as an observability alternative; NannyML for performance estimation without labels; scipy statistical tests if you want to implement drift tests yourself and explain them in the README.
+
+Stage 4 — Model, experiment tracking, registry
+Name: train — a deliberately simple model with a fully traceable lifecycle.
+
+Data: gold feature tables from a pinned DVC snapshot.
+
+Goal: a model that flags admin units whose displacement profile has shifted beyond threshold — and, more importantly, a registry where every version carries its data snapshot, code commit, metrics and environment. A simple model with perfect lineage beats a fancy model with none.
+
+Tools: scikit-learn (or a simple statistical detector), MLflow for tracking and model registry (Apache 2.0, free, with a model registry and artifact logging), DagsHub as a free hosted MLflow server if you do not want to self-host.
+
+Phases:
+
+Train a baseline detector (e.g., isolation forest or a thresholded change-score model) and log parameters, metrics, and the DVC snapshot hash to MLflow.
+
+Register the model in the MLflow registry with a stage/alias (candidate, production).
+
+Train at least three versions across different round windows so the registry is not a single-entry demo.
+
+Add a rollback procedure: "promote previous version" must be one command, documented.
+
+Log the exact dtmapi version, Python version and dependency lockfile as run artifacts.
+
+Free-tier alternatives to research: Weights & Biases free personal tier (experiment tracking, sweeps, dashboards; free tier has seat and storage caps worth verifying against current terms); DagsHub free Individual plan (hosted MLflow, unlimited public repos, 100 private tracked experiments, 20GB storage); ZenML free tier as a pipeline/registry layer; self-hosted MLflow on Render or Fly.io if you want the ops experience on your CV.
+
+Stage 5 — Drift detection and the human review gate
+Name: drift — the stage that makes this an NGO MLOps project rather than a generic one.
+
+Data: the latest round's gold features vs the persisted reference window; the live model's outputs vs its training-time outputs.
+
+Goal: when a state or LGA moves outside threshold, generate a plain-language report and route it to a human reviewer before any alert status is assigned. The reviewer's decision — confirm, dismiss, or annotate — is recorded as an audit event, not silently overwritten.
+
+Tools: Evidently (DataDriftPreset, DataSummaryPreset, reports as HTML/JSON), plus a small review queue (a JSONL or SQLite audit log is enough), and a webhook or email notification.
+
+Phases:
+
+Run the drift preset per new round against the reference; persist the report as an artifact.
+
+Map the report to a human-readable summary: which state, which indicator, how far outside the baseline, what the last confirmed value was.
+
+Implement the gate: PENDING_REVIEW → CONFIRMED / DISMISSED, with reviewer ID, timestamp and free-text rationale.
+
+Log every transition in an append-only audit file; expose the current state via the service in Stage 6.
+
+Deliberately perturb one snapshot to trigger the gate, and document that walkthrough with screenshots — this is the single most valuable page in the repo.
+
+Free-tier alternatives to research: Evidently Cloud free tier (hosted dashboards and alerting — verify current terms, as Evidently's hosted offering has changed); Prometheus + Grafana (both open source; Grafana Cloud has a free tier) if you want the classic observability stack that NGO job postings name explicitly; ntfy or a Slack/Discord webhook for zero-cost alerting; Langfuse free hobby tier only if you add an LLM-generated narrative summary of the drift report.
+
+Stage 6 — Serving and handover
+Name: serve — an interface a non-technical operations officer can actually use.
+
+Data: latest drift status, audit log, round metadata.
+
+Goal: /health and /drift-status/{state} return the current status, the last report, and whether a human decision is pending. Alongside it, a one-page runbook: what the system does, what a drift alert means, who to escalate to, where to look when something is wrong.
+
+Tools: FastAPI, Docker, and a free host. Render's free tier (512MB, 0.1 CPU, sleeps after 15 idle minutes, no card) and Railway's free plan are the practical starting points; Fly.io is viable with a card.
+
+Phases:
+
+Build the two endpoints and a minimal HTML or JSON view of the pending review queue.
+
+Containerize with a Dockerfile; docker-compose up runs ingestion → drift check → report generation end to end.
+
+Write the runbook as a single Markdown page written for someone with no ML background — this is the capacity-building signal NGOs look for.
+
+Optional: an openpyxl export of the latest state-level summary, because the last mile of NGO reporting is still Excel. Python generates the file; no VBA anywhere.
+
+Free-tier alternatives to research: Streamlit Community Cloud if you want a dashboard instead of an API; Google Cloud Run (180,000 vCPU-seconds/month free, scales to zero) if you want container hosting with a more "production" feel; Oracle Always Free VMs if you want an always-on box without cold starts; Hugging Face Spaces for a free public demo.
+
+Stage 7 — Automation and CI/CD
+Name: automate — make it run without you.
+
+Data: scheduled runs, test results, drift artifacts, alert events.
+
+Goal: tests run on every push; a scheduled job checks for new DTM rounds and runs the pipeline when one appears; every run produces an artifact and a log entry.
+
+Tools: GitHub Actions. Free for public repositories; 2,000 minutes/month on private repos, and scheduled workflows are disabled after 60 days of repository inactivity — a real caveat to document.
+
+Phases:
+
+CI workflow: lint, type-check, pytest with mocked API responses.
+
+Scheduled workflow: daily check for a new round; exit early if none.
+
+On new round: ingest → validate → DVC add → drift → report → update audit log.
+
+Publish artifacts (drift report, lineage JSON) and surface failures as notifications.
+
+Document the 60-day inactivity caveat in the README so the automation is honest about its limits.
+
+Free-tier alternatives to research: Prefect Hobby (free, 2 users, 5 deployments, 500 serverless minutes/month) if you want a real orchestrator with retries and per-run observability; Dagster+ free tier; cron on a free VM if you want the simplest possible thing; GitHub Actions with a self-hosted runner if compute limits bite.
+
+Stage 8 — Evidence and publication
+Name: publish — turn the repo into a claim a recruiter can verify.
+
+Data: the repo itself — README, walkthrough screenshots, architecture note, runbook, license, release tag.
+
+Goal: a stranger clones the repo, sets one API key, runs one command, and sees the pipeline execute and a drift report appear in under 30 minutes. That is the definition of done.
+
+Tools: GitHub, a clear README, a docs/ folder, an open-source license, a v1.0 tag, and optionally a short write-up (a blog post or a LinkedIn post) linking the project to the specific job-description requirements it satisfies.
+
+Phases:
+
+Write the README in this order: what it does → architecture diagram → quickstart → the walkthrough → design decisions and trade-offs → limitations.
+
+Include the "why PySpark/Delta was documented but not required for Nigeria-only volume" note — the judgment signal, not the tool name.
+
+Add a "reuse in another country" section: which parameter or config file another NGO would change.
+
+Tag a release; archive a DOI if you want the "digital public good" signal.
+
+Record a 3-minute screen walkthrough for recruiters who will not clone anything.
+
+Free-tier alternatives to research: Zenodo for a free DOI; GitHub Pages for a project landing page; Hugging Face Hub to host the model card and artifacts if you want discoverability; DagsHub to host the repo with integrated MLflow and DVC in one place.
+
+The scope fence (state this in the README)
+Not a forecasting model. A monitored, auditable drift detector is the deliverable.
+
+Not a Python API client. The official dtmapi package is the client; your contribution is the pipeline above it.
+
+Not streaming. DTM data arrives in irregular rounds; a scheduled round-check is correct.
+
+Not a production SLA system. A reference implementation with a documented handover.
+
+Not VBA. One optional openpyxl export, nothing more.
+
+The CV claim this project earns is narrow and verifiable: "I built a versioned, drift-monitored, human-gated MLOps pipeline on top of the official IOM DTM Python client, with an auditable override trail and a non-technical runbook — and you can run it yourself in 30 minutes." That sentence maps to the CI/CD, reproducibility, drift-monitoring and rollback lines in real NGO MLOps postings.

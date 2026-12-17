@@ -1,0 +1,30 @@
+# Secrets: the DTM API key lives here and must never be committed
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Data: tracked by DVC, never by git
+/data/
+*.parquet
+*.duckdb
+*.duckdb.wal
+
+# MLflow local runs (the hosted server is on DagsHub)
+mlruns/
+mlartifacts/
+
+# Local notes and editor files
+CLAUDE.local.md
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

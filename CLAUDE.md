@@ -1,0 +1,63 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Current state
+
+**No code yet.** The repository holds `MLflowproject.txt` (the full original plan) and `docs/tooling-decisions.md` (tool changes decided since). It is a git repository (branch `main`). There are no build, lint or test commands to run. Update this file with real commands as soon as the first stage lands (see "To fill in" below).
+
+## What this project is
+
+**DTM Sentinel**: an MLOps pipeline that monitors drift in Nigerian internally displaced persons (IDP) figures from the IOM Displacement Tracking Matrix (DTM). It is an MLOps portfolio project, not a modelling project. The point is a versioned, monitored pipeline with a human review gate, built on top of the official `dtmapi` PyPI client (API v3). Read `MLflowproject.txt` before planning any stage. It is the source of truth for scope.
+
+## Working style: this is a learning project
+
+The owner is learning MLOps, coming from a statistics / data-science background. For every decision and architecture piece, explain in plain words what it is, why it was chosen and what the alternative was (statistics analogies welcome). Pause for questions before big steps. Let the owner approve decisions one at a time.
+
+## Scope fence (do not drift past it)
+
+- Not a forecasting model. The deliverable is a monitored, auditable drift detector.
+- Not an API client. Wrap `dtmapi`. Do not reimplement it.
+- Not streaming. DTM rounds arrive irregularly (North-East and North-Central/North-West have separate round series). The pipeline detects "a new round exists," not "it is Monday."
+- Not a production SLA system. Not VBA (at most one optional `openpyxl` Excel export).
+- PySpark/Delta are documented as not needed for Nigeria-only volume. DuckDB on Parquet is the deliberate choice.
+
+## Planned architecture (eight stages, each a separate module)
+
+1. **ingest**: a thin `DtMSource` wrapper around `dtmapi`. Nothing else calls the API directly. A Pydantic data contract covers required columns, admin codes, round numbers, numeric coercion and null policy. A round-existence check compares against a stored state file and exits cleanly with "no new round." Validation gates (missing Admin2 codes, round gaps, non-monotonic dates, duplicate keys) fail loudly and stop the run.
+2. **store**: bronze (immutable raw Parquet named by round + retrieval date + hash) and silver (DuckDB SQL: deduplicated, normalised names, one row per `(round, admin_code)`). DVC tracks snapshots. Each run writes a `lineage.json` with round, retrieval timestamp, row counts, schema hash and git commit. A `dvc repro` pipeline rebuilds everything from a clean checkout.
+3. **baseline**: gold features per admin unit per round (totals, delta vs previous round, sex share, dominant driver, reporting completeness). It also builds a versioned reference window and thresholds calibrated on historical variation. The threshold policy is written down in the repo.
+4. **train**: a simple detector (isolation forest or thresholded change score) logged to MLflow with the DVC snapshot hash, `dtmapi` version, Python version and lockfile. Registry aliases `candidate` / `production`, at least three versions, and a one-command rollback.
+5. **drift**: Evidently presets per new round against the reference, mapped to a plain-language summary. Review gate `PENDING_REVIEW → CONFIRMED | DISMISSED`, with reviewer ID, timestamp and rationale, written to an **append-only** audit log (JSONL or SQLite). Never overwrite past decisions.
+6. **serve**: FastAPI with `/health` and `/drift-status/{state}`, plus a pending-review view. Docker, with `docker-compose up` running ingest → drift → report end to end. A runbook for a non-technical operations officer.
+7. **automate**: GitHub Actions CI (lint, type-check, pytest on mocked responses) and a daily scheduled round check. Document the 60-day-inactivity schedule shutdown in the README.
+8. **publish**: README order is: what it does → architecture → quickstart → walkthrough → design decisions → limitations. Add a "reuse in another country" config note and a v1.0 tag. Definition of done: a stranger sets one API key, runs one command, and sees a drift report within 30 minutes.
+
+## Tool choices (decided 2026-12-17)
+
+Full reasons, sources and open checks: `docs/tooling-decisions.md`. Where it disagrees with `MLflowproject.txt`, the decision note wins.
+
+1. **Records in the repo.** The scheduled Action commits `state/latest_round.json`, the append-only audit log (JSONL) and `lineage.json`.
+2. **Status page on GitHub Pages**, rebuilt after each run. FastAPI + Docker for the local `docker-compose up` demo. A read-only Render deploy comes near the end.
+3. **DagsHub, public repo**: hosted MLflow + DVC remote.
+4. **Alerts = per-unit change score** against each unit's reference window, thresholds written down (stage 3). Evidently 0.7.x (pinned) only renders HTML/JSON reports; it does not decide alerts.
+5. **Reviewer input = CLI command** that appends a CONFIRMED / DISMISSED / annotation event (reviewer ID, UTC timestamp, rationale) and commits it.
+6. **Keepalive step** in the scheduled workflow against GitHub's 60-day inactivity shutdown; documented in the README.
+7. **`uv` + `uv.lock`, Python 3.12**, installable unpublished package.
+8. **ntfy push** from Actions when an alert enters `PENDING_REVIEW`.
+
+Unchanged: DVC, MLflow `candidate` / `production` aliases, `dtmapi==0.2.1`, DuckDB on Parquet (DuckLake noted, not adopted).
+
+## Rules specific to this repo
+
+- The DTM subscription key comes from an environment variable (loaded via `python-dotenv`) and is never committed.
+- Tests and CI must run **without a live API key**. Use recorded fixtures or mocked responses.
+- Data snapshots go through DVC, not git. Small records (decision 1) are the exception.
+- **No state on the Render disk.** The Render deploy only reads from the repo; its filesystem is wiped on restart.
+- **No raw DTM data in a public remote until the DTM/IOM terms of use are checked.** If republishing is not allowed, raw bronze/silver goes to a private remote and users fetch it with their own key.
+
+## To fill in once code exists
+
+- Environment: Python 3.12 managed by `uv`, lockfile `uv.lock` at the repo root (decided, not yet created). Do not install into an unchecked environment.
+- Before stage 1 code: run `uv pip index versions dtmapi evidently mlflow` and re-check the DagsHub, Render and DTM terms pages live (list in `docs/tooling-decisions.md`).
+- Exact commands: install, lint, type-check, full test run, single test (e.g. `pytest path::test_name`), `dvc repro`, MLflow UI, `docker-compose up`.
