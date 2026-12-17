@@ -2,6 +2,16 @@
 
 Short, dated record of project decisions that are not tool choices. Tool choices and their sources are in `docs/tooling-decisions.md`. Newest first.
 
+## 2026-12-17: stage 1 ingestion choices
+
+**Test fixtures are synthetic.** Committed test samples copy the shape of real DTM v3 responses (same columns, types and envelope) but use invented areas and counts. Real responses stay on the owner's machine only (`data/`, ignored by git). Why: the repo is public and the DTM/IOM terms on republishing raw figures are not yet checked; synthetic fixtures are safe either way.
+
+**Fetch Admin 0, 1 and 2.** Drift is watched at Admin 1 (state) and Admin 2 (LGA). Admin 0 (national) is fetched as a consistency check that the levels agree; the tolerance for disagreement is set once real data has been looked at.
+
+**Full history on the first run, then new rounds only.** The first run backfills every available round so stage 3 has the longest history to learn from and to backtest methods A and B; later runs fetch only rounds newer than `state/latest_round.json`. Rounds are tracked per DTM operation (North-East and North-Central/North-West have separate series).
+
+**Pre-flight, 2026-12-17.** `https://dtmapi.iom.int/v3/displacement/country-list` without a key answers HTTP 401 (service up, key required); a deliberately invalid host fails to connect. The client reads the key from the `DTMAPI_SUBSCRIPTION_KEY` environment variable (dtmapi 0.2.1 source).
+
 ## 2026-12-17: commit author email
 
 **Decision.** Commits in this repo use the owner's GitHub no-reply address (`<id>+<username>@users.noreply.github.com`), set in this repository's local git config only. The first two commits, which carried a personal address, were rewritten to the no-reply address and force-pushed.
