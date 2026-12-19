@@ -2,6 +2,30 @@
 
 Short, dated record of project decisions that are not tool choices. Tool choices and their sources are in `docs/tooling-decisions.md`. Newest first.
 
+## 2026-12-19: stage 4 plan (training and model registry), not built yet
+
+**Decisions (owner approved).**
+
+1. **The model is the stage 3 change score**, not an isolation forest. What it "learns" is each area's usual wobble. Why: there is no list of confirmed events, so nothing could show that a forest is better, and a reviewer needs a reason they can read ("3 times this area's normal"). A forest may be added later as a comparison only.
+2. **MLflow runs locally first, DagsHub is connected afterwards.** Nothing can leak while what is safe to share is being settled, and the tool is learned before the hosting. Cost: the versions must be logged again to DagsHub. Alternatives considered: DagsHub from the start, Weights & Biases, a self-hosted server.
+3. **Three versions, separated by what they are allowed to know.** Each uses only rounds with a reporting date up to its cut-off, and is then run on the later rounds it has not seen.
+
+| Version | Data up to | Last round used (North-East / North-Central and North-West) | Later rounds to test on |
+|---|---|---|---|
+| 1 | 2023-12-31 | 46 / 13 | 6 / 6 |
+| 2 | 2024-12-31 | 49 / 16 | 3 / 3 |
+| 3 | all data | 52 / 19 | none yet |
+
+**What the test on later rounds can show.** Whether an older version starts to flag too much or too little, so how often the reference needs refreshing. Not whether the flags are right. It is not a clean out-of-sample test either: the window and the 2.5 limit were chosen after looking at all rounds. Version 3 has no unseen rounds, and its test result must be left empty, not zero.
+
+**Steps.** (a) A `train` command that logs settings, metrics, the DVC data hash, git commit, `dtmapi` and Python versions and the lockfile. (b) Build the three versions. (c) `promote` and `rollback` commands that move the `production` alias. (d) Walk through the MLflow screen. (e) Connect DagsHub.
+
+**What must not be published.** The `reference` table holds each area's latest displacement figure, so neither it nor a model file containing it goes to a public DagsHub project. Only settings, summary metrics and hashes are candidates, and the open terms-of-use question still applies.
+
+**Done so far.** `mlflow==3.18.2` is in the project environment. Adding it moved two indirect packages to older versions (`cryptography` 51.0.1 to 50.0.2, `python-dateutil` 4.0.0 to 2.9.0.post0); all 56 tests, ruff and mypy pass. The local store is `mlflow.db` and `mlartifacts/` in the repo folder, both ignored by git, with an empty experiment `dtm-sentinel`. In a throwaway store, two versions were registered, version 2 promoted and version 1 restored through the `production` alias; the right version answered each time.
+
+**Not checked.** Whether DagsHub supports aliases and MLflow 3.x clients, and whether its public experiments can be read without logging in: its pages do not say. Commands in this project must set `MLFLOW_DISABLE_TELEMETRY=true`, because MLflow collects anonymous usage data by default.
+
 ## 2026-12-19: stage 3 baseline choices
 
 **Decisions (owner approved), with evidence in `docs/threshold-policy.md`:** causes compared in three groups; "normal" is an area's last 8 changes; alerts at 2.5 times the usual wobble and at least 500 people; the expected figure is the last round's value, because the trend method had a larger error in every group.

@@ -2,7 +2,7 @@
 
 An MLOps pipeline that watches IOM Displacement Tracking Matrix (DTM) figures on internally displaced people in Nigeria, flags unusual changes per state and LGA, and routes each alert to a human reviewer.
 
-**Status:** fetching, validation, storage and the baseline work (stages 1 to 3 of 8). The baseline scores every change against the area's own past; the rule and its limits are in `docs/threshold-policy.md`. Drift reports and human review are not built yet. The plan is in `MLflowproject.txt`; tool decisions and their sources are in `docs/tooling-decisions.md`.
+**Status:** fetching, validation, storage and the baseline work (stages 1 to 3 of 8). The baseline scores every change against the area's own past; the rule and its limits are in `docs/threshold-policy.md`. Model tracking (stage 4) is planned in `docs/decision-log.md`. Drift reports and human review are not built yet. The plan is in `MLflowproject.txt`; tool decisions and their sources are in `docs/tooling-decisions.md`.
 
 ## Getting the data
 

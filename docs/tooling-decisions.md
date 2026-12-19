@@ -47,6 +47,8 @@ A static page, rebuilt by Actions after each run, shows the current drift status
 
 > **Update 2026-12-19 (stage 2).** DagsHub is no longer the DVC remote: the DTM terms do not allow redistribution, and the owner chose a folder on drive D for the private copy. DagsHub stays the plan for MLflow. The pricing page, read that day, lists for the free plan: unlimited private repositories "for non-commercial use", up to 100 tracked experiments in private repositories, 2 collaborators, and "20GB of DagsHub Storage" (a comparison table on the same page also shows 200GB). See `docs/decision-log.md`.
 
+> **Update 2026-12-19 (stage 4 plan).** MLflow runs locally first (`mlflow.db`, not committed); DagsHub is connected once the three versions and the rollback work. Read live that day: the [pricing page](https://dagshub.com/pricing) lists "Unlimited experiment tracking for public repositories" on the free plan, and the [MLflow page](https://dagshub.com/docs/integration_guide/mlflow_tracking/) says the model registry is supported. Neither mentions version aliases, supported MLflow versions or reading without an account, so test these before relying on them.
+
 DagsHub hosts the MLflow tracking server and the DVC remote in one place.
 
 **Why public.** The free Individual plan is reported to cap private repos at about 100 experiment runs and to restrict private repos to non-commercial use; public repos are reported as unlimited.

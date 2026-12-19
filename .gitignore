@@ -26,7 +26,8 @@ __pycache__/
 *.duckdb
 *.duckdb.wal
 
-# MLflow local runs (the hosted server is on DagsHub)
+# MLflow local diary: database and files (DagsHub is connected later)
+mlflow.db*
 mlruns/
 mlartifacts/
 
