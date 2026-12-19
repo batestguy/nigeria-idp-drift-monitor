@@ -2,6 +2,7 @@
 
 import json
 import tomllib
+from datetime import date
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
@@ -20,19 +21,7 @@ def build(silver_dir: Path, gold_dir: Path, policy_path: Path, report_path: Path
     """Write the gold tables and the backtest report. Returns the report."""
     policy = tomllib.loads(policy_path.read_text(encoding="utf-8"))
     with duckdb.connect() as db:
-        for name in ("idp", "idp_reason"):
-            path = silver_dir / f"{name}.parquet"
-            if not path.exists():
-                raise BaselineError(f"{path} is missing; run `dvc repro` first")
-            db.execute(f"CREATE TABLE {name} AS SELECT * FROM read_parquet(?)", [str(path)])
-        for key, value in (policy["reference"] | policy["alert"]).items():
-            db.execute(f'SET VARIABLE "{key}" = {value!r}')
-        db.execute(files("dtm_sentinel").joinpath("gold.sql").read_text(encoding="utf-8"))
-        problems = [row[0] for row in db.execute("FROM problems").fetchall()]
-        if problems:
-            more = f"\n... and {len(problems) - 10} more" if len(problems) > 10 else ""
-            raise BaselineError("\n".join(problems[:10]) + more)
-
+        score(db, silver_dir, policy)
         gold_dir.mkdir(parents=True, exist_ok=True)
         for name in TABLES:
             db.table(name).write_parquet(str(gold_dir / f"{name}.parquet"))
@@ -63,6 +52,31 @@ def build(silver_dir: Path, gold_dir: Path, policy_path: Path, report_path: Path
     }
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
     return report
+
+
+def score(
+    db: duckdb.DuckDBPyConnection,
+    silver_dir: Path,
+    policy: dict[str, Any],
+    until: date | None = None,
+) -> None:
+    """Create the gold tables in `db`, using only rounds dated up to `until` if it is given."""
+    for name in ("idp", "idp_reason"):
+        path = silver_dir / f"{name}.parquet"
+        if not path.exists():
+            raise BaselineError(f"{path} is missing; run `dvc repro` first")
+        db.execute(
+            f"CREATE TABLE {name} AS SELECT * FROM read_parquet($path) "
+            "WHERE $until::DATE IS NULL OR reporting_date <= $until::DATE",
+            {"path": str(path), "until": until},
+        )
+    for key, value in (policy["reference"] | policy["alert"]).items():
+        db.execute(f'SET VARIABLE "{key}" = {value!r}')
+    db.execute(files("dtm_sentinel").joinpath("gold.sql").read_text(encoding="utf-8"))
+    problems = [row[0] for row in db.execute("FROM problems").fetchall()]
+    if problems:
+        more = f"\n... and {len(problems) - 10} more" if len(problems) > 10 else ""
+        raise BaselineError("\n".join(problems[:10]) + more)
 
 
 def choose(scores: list[dict[str, Any]]) -> str:
