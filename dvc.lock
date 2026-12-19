@@ -1,0 +1,32 @@
+schema: '2.0'
+stages:
+  silver:
+    cmd: dtm-sentinel silver
+    deps:
+    - path: data/bronze
+      hash: md5
+      md5: 92654b89d314d8165614c2cb6e262b31.dir
+      size: 2843807
+      nfiles: 210
+    - path: src/dtm_sentinel/bronze.py
+      hash: md5
+      md5: f7ae889a4c85476ba179677b9af81c16
+      size: 3610
+    - path: src/dtm_sentinel/silver.py
+      hash: md5
+      md5: f2c263af35927e6c155f7fc3d21f61c5
+      size: 3975
+    - path: src/dtm_sentinel/silver.sql
+      hash: md5
+      md5: f41b62aed57c66851835928e59e3f018
+      size: 4810
+    outs:
+    - path: data/silver
+      hash: md5
+      md5: 160cfc3803a99aa3186a2327351a3068.dir
+      size: 168137
+      nfiles: 2
+    - path: lineage.json
+      hash: md5
+      md5: 92c5b8b48ee827bf26937eff32070274
+      size: 734

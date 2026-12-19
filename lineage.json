@@ -1,0 +1,32 @@
+{
+  "built_at": "2026-12-19T10:05:27Z",
+  "git_commit": "3539647ea0194879003bda9489741b6a6897400a",
+  "uncommitted_code": false,
+  "bronze": {
+    "fingerprint": "182076d38cd6",
+    "files_used": 210,
+    "latest": {
+      "Lake Chad Basin Crisis": {
+        "round": 52,
+        "reporting_date": "2026-03-31",
+        "retrieved_at": "20261219T100257Z"
+      },
+      "North Central and North West": {
+        "round": 19,
+        "reporting_date": "2026-02-28",
+        "retrieved_at": "20261219T100257Z"
+      }
+    },
+    "corrected_rounds": []
+  },
+  "silver": {
+    "idp": {
+      "rows": 9634,
+      "schema_hash": "06c5a7c198c4"
+    },
+    "idp_reason": {
+      "rows": 11346,
+      "schema_hash": "c8ad8215accd"
+    }
+  }
+}
