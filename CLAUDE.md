@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-**No code yet.** The repository holds `MLflowproject.txt` (the full plan, updated 2026-12-17 to include the tool decisions) and `docs/tooling-decisions.md` (the reasons and sources behind those decisions). It is a git repository (branch `main`). There are no build, lint or test commands to run. Update this file with real commands as soon as the first stage lands (see "To fill in" below).
+**Stage 1 (ingest) is built; stages 2 to 8 are not.** `MLflowproject.txt` is the full plan, `docs/tooling-decisions.md` the tool reasons, `docs/decision-log.md` the project decisions, including data quirks found in the real API. Read the 2026-12-19 entries before touching data: BA and SA rows are two measurements of the same people and must never be summed.
 
 ## What this project is
 
@@ -65,6 +65,7 @@ Unchanged: DVC, MLflow `candidate` / `production` aliases, `dtmapi==0.2.1`, Duck
 - Add a package: `uv add <name>` (dev tool: `uv add --dev <name>`)
 - Lint: `uv run ruff check .` · Format: `uv run ruff format .`
 - Type-check: `uv run mypy src`
+- Fetch and validate new rounds: `uv run dtm-sentinel ingest` (whole history: add `--full`). Exit codes: 0 ok or no new round, 1 data failed validation, 3 API failed.
 - Tests: `uv run pytest` · Single test: `uv run pytest tests/test_x.py::test_name`
 - Versions checked 2026-12-17 on PyPI: dtmapi 0.2.1, evidently 0.7.23, mlflow 3.18.1, all support Python 3.12. evidently and mlflow are added in their own stages.
 - Still to fill in: `dvc repro`, MLflow UI, `docker-compose up`. Before relying on them, re-check the DagsHub, Render and DTM terms pages live (list in `docs/tooling-decisions.md`).

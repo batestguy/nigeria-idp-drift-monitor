@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from dtm-sentinel!")
+"""DTM Sentinel: a drift monitor for IOM DTM displacement figures in Nigeria."""
