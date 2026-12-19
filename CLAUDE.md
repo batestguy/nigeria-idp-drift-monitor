@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-**Stages 1 (ingest), 2 (store) and 3 (baseline) are built; stages 4 to 8 are not.** Stage 4 is planned and approved (model, three cut-off dates, local MLflow first): see the stage 4 entry in `docs/decision-log.md` and build that. The alert rule is in `policy.toml`, explained in `docs/threshold-policy.md`. `MLflowproject.txt` is the full plan, `docs/tooling-decisions.md` the tool reasons, `docs/decision-log.md` the project decisions, including data quirks found in the real API. Read the 2026-12-19 entries before touching data: BA and SA rows are two measurements of the same people and must never be summed.
+**Stages 1 (ingest), 2 (store), 3 (baseline) and 4 (train, local MLflow only) are built; DagsHub and stages 5 to 8 are not.** See the stage 4 entries in `docs/decision-log.md`. The alert rule is in `policy.toml`, explained in `docs/threshold-policy.md`. `MLflowproject.txt` is the full plan, `docs/tooling-decisions.md` the tool reasons, `docs/decision-log.md` the project decisions, including data quirks found in the real API. Read the 2026-12-19 entries before touching data: BA and SA rows are two measurements of the same people and must never be summed.
 
 ## What this project is
 
@@ -70,4 +70,6 @@ Unchanged: DVC, MLflow `candidate` / `production` aliases, `dtmapi==0.2.1`, Duck
 - DVC remote on a new machine: `uv run dvc remote add --local -d private <folder>`. Bronze files are never edited or deleted.
 - Tests: `uv run pytest` · Single test: `uv run pytest tests/test_x.py::test_name`
 - Versions checked 2026-12-17 on PyPI: dtmapi 0.2.1, evidently 0.7.23, mlflow 3.18.1, all support Python 3.12. mlflow is now pinned at 3.18.2; evidently is added in stage 5.
-- Still to fill in: MLflow UI, `docker-compose up`. Before relying on them, re-check the DagsHub, Render and DTM terms pages live (list in `docs/tooling-decisions.md`).
+- Models: `uv run dtm-sentinel train [--until DATE]` (commit first; it refuses uncommitted code or stale data), `promote [VERSION]`, `rollback`, `models`.
+- MLflow screen: `uv run mlflow server --backend-store-uri sqlite:///mlflow.db` with `MLFLOW_DISABLE_TELEMETRY=true`, then http://127.0.0.1:5000
+- Still to fill in: `docker-compose up`. Before relying on them, re-check the DagsHub, Render and DTM terms pages live (list in `docs/tooling-decisions.md`).

@@ -2,7 +2,30 @@
 
 Short, dated record of project decisions that are not tool choices. Tool choices and their sources are in `docs/tooling-decisions.md`. Newest first.
 
-## 2026-12-19: stage 4 plan (training and model registry), not built yet
+## 2026-12-19: stage 4 built locally (steps a to c), three versions registered
+
+**What exists.** `dtm-sentinel train [--until DATE]`, `promote [VERSION]`, `rollback` and `models` (`train.py`, with the model itself in `change_score.py`). Versions 1, 2 and 3 were trained from commit `8a89b96` with the cut-offs planned below. Version 3 holds the `candidate` alias; nothing is in production yet. Steps d (tour of the MLflow screen) and e (DagsHub) remain.
+
+**Choices made while building.**
+- **The model file holds only each area's wobble, not its latest figure.** The caller passes the previous and the new figure. Less to leak, but it is still per-area information derived from DTM data, so `train` only writes to the local store.
+- **Training refuses to run** on uncommitted code or when the data does not match `dvc.lock`; otherwise the recorded commit and data hash could be untrue.
+- **`rollback` follows a list** of replaced production versions kept as a tag on the registered model, so it can be repeated to go further back.
+- **Training is not a `dvc.yaml` stage**: every run adds a new version, so it is a deliberate act and not a rebuild.
+
+**How old limits behave on later rounds.** Local areas, total alerts, from the `later.*` metrics of each run. Both columns count only areas that both can score; "refreshed" means limits recalculated every round.
+
+| Version | Series | Later rounds | Frozen limits | Refreshed limits | Same alerts |
+|---|---|---|---|---|---|
+| 1 (to 2023) | North-East | 6 | 49 | 41 | 40 |
+| 1 (to 2023) | North-Central/North-West | 6 | 50 | 48 | 38 |
+| 2 (to 2024) | North-East | 3 | 29 | 29 | 27 |
+| 2 (to 2024) | North-Central/North-West | 3 | 29 | 26 | 22 |
+
+State alerts were identical. Frozen limits raised as many alerts or somewhat more, and in North-Central/North-West about a quarter of them were different ones. That favours retraining when new rounds arrive, but it rests on 3 to 6 rounds, says nothing about which alerts are right, and is not a clean test because the rule was chosen on all rounds. Version 3 has no later rounds, so it has no result.
+
+**Checked.** The rule is written twice (SQL in stage 3, Python in the model). On each area's first round after the cut-off the two must agree: they do on all 326 rows (version 1) and 321 rows (version 2). The stage 3 tables are byte-identical after `baseline.py` was reorganised. 65 tests, ruff and mypy pass.
+
+## 2026-12-19: stage 4 plan (training and model registry)
 
 **Decisions (owner approved).**
 
