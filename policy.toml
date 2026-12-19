@@ -1,0 +1,12 @@
+# The alert rule. Reasons and evidence: docs/threshold-policy.md.
+# Changing a number here changes which areas are flagged; record why in that document.
+version = 1
+
+[reference]
+window = 8       # how many past changes define "normal" for an area
+min_changes = 4  # with fewer past changes an area is not scored
+
+[alert]
+wobbles = 2.5       # flag a change larger than this many times the area's usual wobble
+min_wobble = 0.05   # a very calm area is treated as if it wobbled by about 5%
+min_people = 500    # and only if the figure is at least this far from the expected one

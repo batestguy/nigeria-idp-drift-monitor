@@ -13,3 +13,14 @@ stages:
       - data/silver
       - lineage.json:
           cache: false # small and public, so it lives in git
+  baseline:
+    cmd: dtm-sentinel baseline
+    deps:
+      - data/silver
+      - policy.toml
+      - src/dtm_sentinel/baseline.py
+      - src/dtm_sentinel/gold.sql
+    outs:
+      - data/gold
+      - baseline.json:
+          cache: false # summary scores only, no displacement figures

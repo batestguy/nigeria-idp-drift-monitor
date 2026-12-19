@@ -30,3 +30,33 @@ stages:
       hash: md5
       md5: 92c5b8b48ee827bf26937eff32070274
       size: 734
+  baseline:
+    cmd: dtm-sentinel baseline
+    deps:
+    - path: data/silver
+      hash: md5
+      md5: 160cfc3803a99aa3186a2327351a3068.dir
+      size: 168137
+      nfiles: 2
+    - path: policy.toml
+      hash: md5
+      md5: 61da000711ba5a9d881c84cbae253ca7
+      size: 576
+    - path: src/dtm_sentinel/baseline.py
+      hash: md5
+      md5: ae41497d2f471f4a78e69074b2e0e444
+      size: 3503
+    - path: src/dtm_sentinel/gold.sql
+      hash: md5
+      md5: fe580c02eb1925b313ba484e2d9e8086
+      size: 7506
+    outs:
+    - path: baseline.json
+      hash: md5
+      md5: 8af1d695cfd0df5b2a63e2da4700c7e9
+      size: 3635
+    - path: data/gold
+      hash: md5
+      md5: 67d384fedfd3d0f80cecabfb747507c7.dir
+      size: 380700
+      nfiles: 2

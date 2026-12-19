@@ -6,6 +6,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from dtm_sentinel import baseline
 from dtm_sentinel.contract import ContractError
 from dtm_sentinel.ingest import GateError, ingest
 from dtm_sentinel.silver import SilverError, build
@@ -25,8 +26,33 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("--data-dir", type=Path, default=Path("data/bronze"))
     cmd.add_argument("--out-dir", type=Path, default=Path("data/silver"))
     cmd.add_argument("--lineage", type=Path, default=Path("lineage.json"))
+    cmd = commands.add_parser("baseline", help="score changes against each area's own past")
+    cmd.add_argument("--silver-dir", type=Path, default=Path("data/silver"))
+    cmd.add_argument("--out-dir", type=Path, default=Path("data/gold"))
+    cmd.add_argument("--policy", type=Path, default=Path("policy.toml"))
+    cmd.add_argument("--report", type=Path, default=Path("baseline.json"))
     args = parser.parse_args(argv)
-    return _silver(args) if args.command == "silver" else _ingest(args)
+    run = {"ingest": _ingest, "silver": _silver, "baseline": _baseline}
+    return run[args.command](args)
+
+
+def _baseline(args: argparse.Namespace) -> int:
+    try:
+        report = baseline.build(args.silver_dir, args.out_dir, args.policy, args.report)
+    except baseline.BaselineError as exc:
+        print(f"STOPPED: gold tables not written.\n{exc}", file=sys.stderr)
+        return EXIT_INVALID_DATA
+    for row in report["recent_alerts"]:
+        print(
+            f"{row['operation']}, admin {row['admin_level']}: {row['alerts_per_round']:.1f} alerts "
+            f"per round out of {row['scored_per_round']:.0f} areas (last {row['rounds']} rounds)"
+        )
+    if report["backtest_winner"] != report["expected_value_method"]:
+        print(
+            f"WARNING the backtest now prefers {report['backtest_winner']!r}, but scores use "
+            f"{report['expected_value_method']!r}: review docs/threshold-policy.md"
+        )
+    return EXIT_OK
 
 
 def _silver(args: argparse.Namespace) -> int:

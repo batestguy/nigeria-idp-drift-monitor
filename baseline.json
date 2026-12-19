@@ -1,0 +1,156 @@
+{
+  "policy": {
+    "version": 1,
+    "reference": {
+      "window": 8,
+      "min_changes": 4
+    },
+    "alert": {
+      "wobbles": 2.5,
+      "min_wobble": 0.05,
+      "min_people": 500
+    }
+  },
+  "expected_value_method": "last_value",
+  "backtest_winner": "last_value",
+  "backtest": [
+    {
+      "operation": "Lake Chad Basin Crisis",
+      "admin_level": 1,
+      "method": "last_value",
+      "cases": 274,
+      "median_error": 0.0227,
+      "mean_error": 0.0434,
+      "alert_rate": 0.0292
+    },
+    {
+      "operation": "Lake Chad Basin Crisis",
+      "admin_level": 1,
+      "method": "last_value_sqrt",
+      "cases": 274,
+      "median_error": 0.0227,
+      "mean_error": 0.0434,
+      "alert_rate": 0.0292
+    },
+    {
+      "operation": "Lake Chad Basin Crisis",
+      "admin_level": 1,
+      "method": "trend",
+      "cases": 274,
+      "median_error": 0.0314,
+      "mean_error": 0.0537,
+      "alert_rate": 0.0255
+    },
+    {
+      "operation": "Lake Chad Basin Crisis",
+      "admin_level": 2,
+      "method": "last_value",
+      "cases": 4711,
+      "median_error": 0.0212,
+      "mean_error": 0.0893,
+      "alert_rate": 0.0346
+    },
+    {
+      "operation": "Lake Chad Basin Crisis",
+      "admin_level": 2,
+      "method": "last_value_sqrt",
+      "cases": 4711,
+      "median_error": 0.0212,
+      "mean_error": 0.0893,
+      "alert_rate": 0.0357
+    },
+    {
+      "operation": "Lake Chad Basin Crisis",
+      "admin_level": 2,
+      "method": "trend",
+      "cases": 4711,
+      "median_error": 0.0423,
+      "mean_error": 0.1198,
+      "alert_rate": 0.031
+    },
+    {
+      "operation": "North Central and North West",
+      "admin_level": 1,
+      "method": "last_value",
+      "cases": 97,
+      "median_error": 0.0841,
+      "mean_error": 0.1257,
+      "alert_rate": 0.0103
+    },
+    {
+      "operation": "North Central and North West",
+      "admin_level": 1,
+      "method": "last_value_sqrt",
+      "cases": 97,
+      "median_error": 0.0841,
+      "mean_error": 0.1257,
+      "alert_rate": 0.0103
+    },
+    {
+      "operation": "North Central and North West",
+      "admin_level": 1,
+      "method": "trend",
+      "cases": 97,
+      "median_error": 0.1114,
+      "mean_error": 0.1609,
+      "alert_rate": 0.0
+    },
+    {
+      "operation": "North Central and North West",
+      "admin_level": 2,
+      "method": "last_value",
+      "cases": 1711,
+      "median_error": 0.0868,
+      "mean_error": 0.2375,
+      "alert_rate": 0.0491
+    },
+    {
+      "operation": "North Central and North West",
+      "admin_level": 2,
+      "method": "last_value_sqrt",
+      "cases": 1711,
+      "median_error": 0.0868,
+      "mean_error": 0.2375,
+      "alert_rate": 0.0468
+    },
+    {
+      "operation": "North Central and North West",
+      "admin_level": 2,
+      "method": "trend",
+      "cases": 1711,
+      "median_error": 0.1443,
+      "mean_error": 0.3078,
+      "alert_rate": 0.0374
+    }
+  ],
+  "recent_alerts": [
+    {
+      "operation": "Lake Chad Basin Crisis",
+      "admin_level": 1,
+      "rounds": 8,
+      "scored_per_round": 6.0,
+      "alerts_per_round": 0.25
+    },
+    {
+      "operation": "Lake Chad Basin Crisis",
+      "admin_level": 2,
+      "rounds": 8,
+      "scored_per_round": 107.0,
+      "alerts_per_round": 5.625
+    },
+    {
+      "operation": "North Central and North West",
+      "admin_level": 1,
+      "rounds": 8,
+      "scored_per_round": 8.375,
+      "alerts_per_round": 0.125
+    },
+    {
+      "operation": "North Central and North West",
+      "admin_level": 2,
+      "rounds": 8,
+      "scored_per_round": 172.25,
+      "alerts_per_round": 8.125
+    }
+  ]
+}

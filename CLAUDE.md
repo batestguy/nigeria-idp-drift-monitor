@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-**Stages 1 (ingest) and 2 (store) are built; stages 3 to 8 are not.** `MLflowproject.txt` is the full plan, `docs/tooling-decisions.md` the tool reasons, `docs/decision-log.md` the project decisions, including data quirks found in the real API. Read the 2026-12-19 entries before touching data: BA and SA rows are two measurements of the same people and must never be summed.
+**Stages 1 (ingest), 2 (store) and 3 (baseline) are built; stages 4 to 8 are not.** The alert rule is in `policy.toml`, explained in `docs/threshold-policy.md`. `MLflowproject.txt` is the full plan, `docs/tooling-decisions.md` the tool reasons, `docs/decision-log.md` the project decisions, including data quirks found in the real API. Read the 2026-12-19 entries before touching data: BA and SA rows are two measurements of the same people and must never be summed.
 
 ## What this project is
 
@@ -66,7 +66,7 @@ Unchanged: DVC, MLflow `candidate` / `production` aliases, `dtmapi==0.2.1`, Duck
 - Lint: `uv run ruff check .` · Format: `uv run ruff format .`
 - Type-check: `uv run mypy src`
 - Fetch and validate: `uv run dtm-sentinel ingest` (fetches all history when a round is new or no data is stored; `--full` forces it). Exit codes: 0 ok or no new round, 1 data failed validation, 3 API failed.
-- After an ingest that saved files: `uv run dvc add data/bronze`, `uv run dvc repro`, `uv run dvc push`, then commit `data/bronze.dvc`, `dvc.lock`, `lineage.json` and `state/`. Commit code changes first, so lineage names a commit that holds the code that ran.
+- After an ingest that saved files: `uv run dvc add data/bronze`, `uv run dvc repro`, `uv run dvc push`, then commit `data/bronze.dvc`, `dvc.lock`, `lineage.json`, `baseline.json` and `state/`. Commit code changes first, so lineage names a commit that holds the code that ran.
 - DVC remote on a new machine: `uv run dvc remote add --local -d private <folder>`. Bronze files are never edited or deleted.
 - Tests: `uv run pytest` · Single test: `uv run pytest tests/test_x.py::test_name`
 - Versions checked 2026-12-17 on PyPI: dtmapi 0.2.1, evidently 0.7.23, mlflow 3.18.1, all support Python 3.12. evidently and mlflow are added in their own stages.

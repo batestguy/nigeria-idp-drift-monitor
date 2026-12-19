@@ -2,9 +2,17 @@
 
 Short, dated record of project decisions that are not tool choices. Tool choices and their sources are in `docs/tooling-decisions.md`. Newest first.
 
+## 2026-12-19: stage 3 baseline choices
+
+**Decisions (owner approved), with evidence in `docs/threshold-policy.md`:** causes compared in three groups; "normal" is an area's last 8 changes; alerts at 2.5 times the usual wobble and at least 500 people; the expected figure is the last round's value, because the trend method had a larger error in every group.
+
+**A bug found by recomputing.** The first version counted each area's first figure as a jump from 1 person, which stretched its limits for 8 rounds and hid alerts. An independent pandas calculation exposed it. After the fix, wobble and alert agree on all 9,462 rows, and a test covers it.
+
+**Left for later.** Logging the backtest to MLflow moves to stage 4, when MLflow is added. No baseline plots yet. Areas that stop reporting raise no alert; stage 5 must list them.
+
 ## 2026-12-19: North-Central/North-West round 9, local figures not used in the baseline
 
-**Decision.** Stage 3 ignores the Admin 2 (local area) figures of North-Central/North-West round 9 (December 2021) and keeps its Admin 1 (state) totals. Bronze and silver keep the round as received. For local areas, round 10 is compared with round 8. To be applied when the stage 3 code is written.
+**Decision.** Stage 3 ignores the Admin 2 (local area) figures of North-Central/North-West round 9 (December 2021) and keeps its Admin 1 (state) totals. Bronze and silver keep the round as received. For local areas, round 10 is compared with round 8. Applied in `gold.sql`.
 
 **Why.** The local figures served by the API disagree with IOM's own publications for the same round:
 - The API's eight state totals equal the [round 9 report](https://migration.iom.int/sites/g/files/tmzbdl1461/files/reports/Round%209%20North-central%20and%20North-west%20mobility%20report.pdf) (March 2022) exactly.

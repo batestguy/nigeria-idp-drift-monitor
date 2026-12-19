@@ -2,7 +2,7 @@
 
 An MLOps pipeline that watches IOM Displacement Tracking Matrix (DTM) figures on internally displaced people in Nigeria, flags unusual changes per state and LGA, and routes each alert to a human reviewer.
 
-**Status:** fetching, validation and storage work (stages 1 and 2 of 8). Drift detection is not built yet. The plan is in `MLflowproject.txt`; tool decisions and their sources are in `docs/tooling-decisions.md`.
+**Status:** fetching, validation, storage and the baseline work (stages 1 to 3 of 8). The baseline scores every change against the area's own past; the rule and its limits are in `docs/threshold-policy.md`. Drift reports and human review are not built yet. The plan is in `MLflowproject.txt`; tool decisions and their sources are in `docs/tooling-decisions.md`.
 
 ## Getting the data
 
@@ -10,7 +10,7 @@ The DTM terms do not allow the raw figures to be republished, so this repository
 
 ```
 uv run dtm-sentinel ingest    # fetch, validate and store the survey rounds (data/bronze)
-uv run dvc repro              # build the cleaned tables (data/silver) and lineage.json
+uv run dvc repro              # build the cleaned tables (data/silver), scores (data/gold) and their records
 ```
 
 `ingest` does nothing when there is no new round. `dvc repro` does nothing when the data and code are unchanged. `lineage.json` records which rounds, retrieval times and commit are behind the current tables.

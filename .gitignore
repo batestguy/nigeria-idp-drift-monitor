@@ -18,6 +18,7 @@ __pycache__/
 # data/bronze.dvc out of `dvc push`, `dvc pull` and `dvc status`.
 /data/bronze/
 /data/silver/
+/data/gold/
 /data/incoming/
 /data/raw_inspect/
 /data/**/*.csv
