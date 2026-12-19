@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 
 from dtm_sentinel.contract import ContractError
 from dtm_sentinel.ingest import GateError, ingest
+from dtm_sentinel.silver import SilverError, build
 from dtm_sentinel.source import DtMSource, SourceError
 
 EXIT_OK, EXIT_INVALID_DATA, EXIT_SOURCE_FAILED = 0, 1, 3  # argparse itself uses 2
@@ -17,11 +18,30 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="dtm-sentinel")
     commands = parser.add_subparsers(dest="command", required=True)
     cmd = commands.add_parser("ingest", help="fetch and validate new DTM rounds")
-    cmd.add_argument("--full", action="store_true", help="fetch the whole history again")
+    cmd.add_argument("--full", action="store_true", help="fetch everything even if no round is new")
     cmd.add_argument("--state", type=Path, default=Path("state/latest_round.json"))
-    cmd.add_argument("--data-dir", type=Path, default=Path("data/incoming"))
+    cmd.add_argument("--data-dir", type=Path, default=Path("data/bronze"))
+    cmd = commands.add_parser("silver", help="build the cleaned tables from the stored rounds")
+    cmd.add_argument("--data-dir", type=Path, default=Path("data/bronze"))
+    cmd.add_argument("--out-dir", type=Path, default=Path("data/silver"))
+    cmd.add_argument("--lineage", type=Path, default=Path("lineage.json"))
     args = parser.parse_args(argv)
+    return _silver(args) if args.command == "silver" else _ingest(args)
 
+
+def _silver(args: argparse.Namespace) -> int:
+    try:
+        lineage = build(args.data_dir, args.out_dir, args.lineage)
+    except SilverError as exc:
+        print(f"STOPPED: silver tables not written.\n{exc}", file=sys.stderr)
+        return EXIT_INVALID_DATA
+    for name, table in lineage["silver"].items():
+        print(f"{name}: {table['rows']} rows")
+    print(f"Rounds with more than one version: {len(lineage['bronze']['corrected_rounds'])}")
+    return EXIT_OK
+
+
+def _ingest(args: argparse.Namespace) -> int:
     load_dotenv(".env")
     try:
         result = ingest(DtMSource(), args.state, args.data_dir, full=args.full)
@@ -32,13 +52,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"STOPPED: {exc}", file=sys.stderr)
         return EXIT_SOURCE_FAILED
 
-    if result.folder is None:
+    if result.checked_only:
         print("No new round.")
         return EXIT_OK
     for op, found in result.new_rounds.items():
         print(f"{op}: {len(found)} new round(s), latest {found[-1]}")
-    print("Rows: " + ", ".join(f"admin {lvl}: {n}" for lvl, n in result.rows.items()))
+    for snap in result.corrected:
+        print(f"CORRECTED by the source: {snap.series} round {snap.round}, admin {snap.level}")
+    print("Rows fetched: " + ", ".join(f"admin {lvl}: {n}" for lvl, n in result.rows.items()))
     for issue in result.warnings:
         print(f"WARNING [{issue.gate}] {issue.detail}")
-    print(f"Saved to {result.folder}")
+    print(f"Files saved to {args.data_dir}: {result.files_saved}")
     return EXIT_OK

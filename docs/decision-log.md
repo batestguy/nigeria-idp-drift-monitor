@@ -2,6 +2,24 @@
 
 Short, dated record of project decisions that are not tool choices. Tool choices and their sources are in `docs/tooling-decisions.md`. Newest first.
 
+## 2026-12-19: stage 2 storage choices
+
+**The private data copy lives in a folder on the owner's drive D** (a DVC "local remote"; owner's choice). The path is in `.dvc/config.local`, which is not committed. It replaces DagsHub as the DVC remote for now; DagsHub is still planned for MLflow. Alternatives offered: a private DagsHub project, a private Google Drive folder. Costs accepted: no copy outside this computer, and a scheduled GitHub Action cannot reach the folder, so **this must be revisited before stage 7**.
+
+**Corrections by IOM: the newest version is used, and reported.** Every version stays in bronze. `lineage.json` lists each round with more than one version. A version is compared with the newest stored one, so a correction that is later undone is also recorded.
+
+**The whole history is fetched whenever a new round appears or no data is stored.** This replaces the stage 1 choice of fetching only new rounds, which could not see corrections and left a fresh clone with no data. The daily check still makes one small request. A correction can go unseen until the next round arrives; `--full` forces a check.
+
+**Counting details, settled from the data** (pull of 2026-12-19, 17,317 local rows):
+- North-East round 26, the 11 SA rows under the wrong state: grouped by the state they list, SA equals BA exactly in all six states; grouped by local area code it does not. So the state is right and the area is wrong. They count towards the state's sex share and are left out of the local one.
+- In 15 rounds BA and SA carry different reporting dates. A round takes the date of the measurement that is counted.
+- Cause labels differing only in capitals are merged. `Conflict` and `Conflict/violence` are kept apart: the second appears from North-East round 50 and North-Central/North-West round 14, so it looks like a relabelling, and stage 3 must decide before using the dominant cause.
+- The two survey series overlap in some states and dates (for example Bauchi and Taraba in early 2021). They are separate series and must not be added together.
+
+**Checked.** The silver tables hold 510 state rows and 9,124 local rows. Recomputing them with pandas from the stage 1 CSV files gave the same counts, measurement, dates and sex shares for every row. The build also stops unless each round's state and local totals equal the national table.
+
+**Known limits.** Female share is missing for 3,102 of 9,634 rows, where no SA split exists. Origin of displacement stays in bronze only.
+
 ## 2026-12-19: what the real data looks like, and how ingestion treats it
 
 Figures below come from a live v3 pull on 2026-12-19 (`uv run dtm-sentinel ingest --full`; 769 / 2,174 / 17,317 rows at Admin 0 / 1 / 2). Source: International Organization for Migration (IOM), DTM API, Displacement Tracking Matrix, accessed 2026-12-19.
@@ -24,7 +42,7 @@ An earlier proposal (SA whenever it covers at least as many areas) was dropped b
 
 **Errors or warnings.** Changed columns, invalid values, duplicate keys, unexplained round gaps, dates going backwards, areas under the wrong state, and levels that disagree stop the run and save nothing. A drop of more than 20% in areas covered only warns, because it can be real (unreachable areas). Level totals must match exactly; they do in all history.
 
-**Known limits.** Later runs fetch only newer rounds, so a silent correction to an old round is not noticed until `--full` is run. One SA row (North-East round 5, Abuja Municipal) has a sex split that does not add up to its total; it is not gated.
+**Known limits.** (Superseded by the stage 2 entry above: later runs fetched only newer rounds.) One SA row (North-East round 5, Abuja Municipal) has a sex split that does not add up to its total; it is not gated.
 
 ## 2026-12-19: DTM terms of use
 

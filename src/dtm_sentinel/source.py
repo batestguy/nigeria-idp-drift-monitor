@@ -19,9 +19,7 @@ class SourceError(RuntimeError):
 class Source(Protocol):
     """What the pipeline needs from a data source."""
 
-    def fetch(
-        self, level: AdminLevel, *, operation: str | None = None, from_round: int | None = None
-    ) -> pd.DataFrame: ...
+    def fetch(self, level: AdminLevel) -> pd.DataFrame: ...
 
 
 class DtMSource:
@@ -32,16 +30,10 @@ class DtMSource:
         # With no client given, dtmapi reads DTMAPI_SUBSCRIPTION_KEY from the environment.
         self._client = client if client is not None else DTMApi()
 
-    def fetch(
-        self, level: AdminLevel, *, operation: str | None = None, from_round: int | None = None
-    ) -> pd.DataFrame:
+    def fetch(self, level: AdminLevel) -> pd.DataFrame:
+        """Every round of every survey series at one admin level."""
         method = getattr(self._client, f"get_idp_admin{level}_data")
-        filters: dict[str, str | int] = {"CountryName": self.country}
-        if operation is not None:
-            filters["Operation"] = operation
-        if from_round is not None:
-            filters["FromRoundNumber"] = from_round
         try:
-            return pd.DataFrame(method(**filters))
+            return pd.DataFrame(method(CountryName=self.country))
         except DTMApiError as exc:
             raise SourceError(f"DTM API request failed at admin {level}: {exc}") from exc

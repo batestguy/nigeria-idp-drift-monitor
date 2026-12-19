@@ -45,6 +45,8 @@ A static page, rebuilt by Actions after each run, shows the current drift status
 
 ### 3. DagsHub, public repo
 
+> **Update 2026-12-19 (stage 2).** DagsHub is no longer the DVC remote: the DTM terms do not allow redistribution, and the owner chose a folder on drive D for the private copy. DagsHub stays the plan for MLflow. The pricing page, read that day, lists for the free plan: unlimited private repositories "for non-commercial use", up to 100 tracked experiments in private repositories, 2 collaborators, and "20GB of DagsHub Storage" (a comparison table on the same page also shows 200GB). See `docs/decision-log.md`.
+
 DagsHub hosts the MLflow tracking server and the DVC remote in one place.
 
 **Why public.** The free Individual plan is reported to cap private repos at about 100 experiment runs and to restrict private repos to non-commercial use; public repos are reported as unlimited.
@@ -127,7 +129,7 @@ When a run creates a `PENDING_REVIEW` event, the workflow sends a push notificat
 Re-check these live before the stage that depends on them:
 
 - [ ] **DTM / IOM terms of use**: is republishing raw DTM figures allowed? Gates any push of bronze/silver to a public remote (decision 3).
-- [ ] **DagsHub free plan**: storage (200 GB vs 20 GB), the private-repo experiment cap, public-repo limits.
+- [x] **DagsHub free plan**: read 2026-12-19, see the update under decision 3. The 20 GB / 200 GB conflict is on the page itself.
 - [ ] **Render free tier**: sleep time, monthly instance hours (reported 750), filesystem, Postgres expiry. Only matters for the late read-only deploy.
 - [ ] **GitHub 60-day rule** on the current github.com docs, and the current keepalive-workflow version.
 - [ ] **Current versions** of `dtmapi`, `evidently`, `mlflow`: run `uv pip index versions dtmapi evidently mlflow` (or `pip index versions <name>`) before writing stage 1 code. Confirm Python 3.12 support for each.

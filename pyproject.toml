@@ -9,7 +9,9 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "dtmapi==0.2.1",
+    "duckdb>=2.0.1",
     "pandas>=3.1.2",
+    "pyarrow>=26.0.1",
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
 ]
@@ -23,6 +25,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "dvc>=3.67.1",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "ruff>=0.17.7",

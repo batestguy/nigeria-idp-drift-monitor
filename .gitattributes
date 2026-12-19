@@ -1,0 +1,2 @@
+# Same bytes on Windows and Linux, so DVC fingerprints agree between machines.
+* text=auto eol=lf

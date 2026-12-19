@@ -28,7 +28,7 @@ def save_state(path: Path, state: State) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     data = {op: state[op].model_dump(mode="json") for op in sorted(state)}
     temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    temp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
     temp.replace(path)  # atomic, so a crash cannot leave a half-written state file
 
 

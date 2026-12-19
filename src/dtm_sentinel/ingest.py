@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from dtm_sentinel import contract, gates, rounds
+from dtm_sentinel import bronze, contract, gates, rounds
 from dtm_sentinel.source import ADMIN_LEVELS, AdminLevel, Source
 
 
@@ -21,54 +21,57 @@ class GateError(ValueError):
 @dataclass
 class Result:
     new_rounds: dict[str, list[int]] = field(default_factory=dict)
+    corrected: list[bronze.Snapshot] = field(default_factory=list)
     rows: dict[AdminLevel, int] = field(default_factory=dict)
     warnings: list[gates.Issue] = field(default_factory=list)
-    folder: Path | None = None
+    files_saved: int = 0
+    checked_only: bool = False
 
 
-def ingest(source: Source, state_path: Path, data_dir: Path, *, full: bool = False) -> Result:
-    """Fetch rounds newer than the state file, or the whole history when `full` is set."""
+def ingest(source: Source, state_path: Path, bronze_dir: Path, *, full: bool = False) -> Result:
+    """Fetch the whole history when there is a new round, no stored data, or `full` is set.
+
+    The history is small, and fetching all of it is how corrections to old rounds are seen.
+    Rounds that did not change are not stored again.
+    """
     state = rounds.load_state(state_path)
-    known: rounds.State = {} if full else state
 
     # The national table is small, so it doubles as the "is there a new round?" question.
     national = contract.validate(source.fetch(0), 0)
     if national.empty:
         raise contract.ContractError("admin 0: the API returned no rows")
     latest = rounds.latest_rounds(national)
-    vanished = sorted(set(state) - set(latest))
+    vanished = sorted(
+        op for op, mark in state.items() if op not in latest or latest[op].round < mark.round
+    )
     if vanished:
-        raise contract.ContractError(f"survey series no longer in the API: {vanished}")
-    to_fetch = rounds.operations_with_new_rounds(latest, known)
-    if not to_fetch:
-        return Result()
+        raise contract.ContractError(f"survey rounds no longer in the API, series: {vanished}")
+    has_data = bool(bronze.versions(bronze_dir))
+    if has_data and not full and not rounds.operations_with_new_rounds(latest, state):
+        return Result(checked_only=True)
 
-    parts: dict[AdminLevel, list[pd.DataFrame]] = {level: [] for level in ADMIN_LEVELS}
-    for op in to_fetch:
-        start = known[op].round + 1 if op in known else 1
-        is_new = (national["operation"] == op) & (national["roundNumber"] >= start)
-        parts[0].append(national[is_new])
-        for level in ADMIN_LEVELS[1:]:
-            raw = source.fetch(level, operation=op, from_round=start)
-            parts[level].append(contract.validate(raw, level))
-    tables = {level: pd.concat(frames, ignore_index=True) for level, frames in parts.items()}
+    tables: dict[AdminLevel, pd.DataFrame] = {0: national}
+    for level in ADMIN_LEVELS[1:]:
+        tables[level] = contract.validate(source.fetch(level), level)
 
-    issues = gates.run_gates(tables, known)
+    issues = gates.run_gates(tables)
     errors = [i for i in issues if i.severity == "error"]
     if errors:
         raise GateError(errors)
 
-    folder = data_dir / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-    folder.mkdir(parents=True)
-    for level, df in tables.items():
-        df.to_csv(folder / f"admin{level}.csv", index=False)
+    new, corrected = bronze.save(tables, bronze_dir, datetime.now(UTC))
     # Last step on purpose: a failed run must be retried, not remembered as done.
-    rounds.save_state(state_path, {**state, **{op: latest[op] for op in to_fetch}})
+    rounds.save_state(state_path, latest)
 
-    by_op = tables[2].groupby("operation")["roundNumber"].unique()
+    stored_now = {(s.series, s.round) for s in new if s.level == 2}
     return Result(
-        new_rounds={str(op): sorted(int(r) for r in found) for op, found in by_op.items()},
+        new_rounds={
+            op: found
+            for op in latest
+            if (found := sorted(r for series, r in stored_now if series == bronze.slug(op)))
+        },
+        corrected=corrected,
         rows={level: len(df) for level, df in tables.items()},
         warnings=issues,
-        folder=folder,
+        files_saved=len(new) + len(corrected),
     )

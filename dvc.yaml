@@ -1,0 +1,15 @@
+# Rebuild the cleaned tables with `uv run dvc repro`. DVC skips the work when neither the raw
+# data nor the code below has changed. Fetching is not a stage: it needs the network and a key,
+# and the same commit must always rebuild from the same stored snapshot (data/bronze.dvc).
+stages:
+  silver:
+    cmd: dtm-sentinel silver
+    deps:
+      - data/bronze
+      - src/dtm_sentinel/bronze.py
+      - src/dtm_sentinel/silver.py
+      - src/dtm_sentinel/silver.sql
+    outs:
+      - data/silver
+      - lineage.json:
+          cache: false # small and public, so it lives in git

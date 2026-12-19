@@ -9,7 +9,6 @@ from typing import Literal
 
 import pandas as pd
 
-from dtm_sentinel.rounds import State
 from dtm_sentinel.source import AdminLevel
 
 NORTH_EAST = "Lake Chad Basin Crisis"
@@ -58,20 +57,18 @@ def check_area_codes(admin2: pd.DataFrame) -> list[Issue]:
     return issues
 
 
-def check_rounds(df: pd.DataFrame, known: State) -> list[Issue]:
+def check_rounds(df: pd.DataFrame) -> list[Issue]:
     """Round numbers have no unexplained gaps, and later rounds have later dates."""
     issues = []
     for key, group in df.groupby("operation"):
         op = str(key)
-        mark = known.get(op)
         present = {int(r) for r in group["roundNumber"]}
-        start = mark.round + 1 if mark else 1
-        gaps = set(range(start, max(present) + 1)) - present
+        gaps = set(range(1, max(present) + 1)) - present
         gaps -= KNOWN_MISSING_ROUNDS.get(op, set())
         if gaps:
             issues.append(Issue("error", "round-gaps", f"{op}: missing rounds {sorted(gaps)}"))
 
-        previous = pd.Timestamp(mark.reporting_date) if mark else None
+        previous = None
         spans = group.groupby("roundNumber")["reportingDate"].agg(["min", "max"]).sort_index()
         for rnd, first, last in spans.itertuples():
             if previous is not None and first <= previous:
@@ -105,11 +102,11 @@ def check_coverage(admin2: pd.DataFrame) -> list[Issue]:
     return issues
 
 
-def run_gates(tables: dict[AdminLevel, pd.DataFrame], known: State) -> list[Issue]:
+def run_gates(tables: dict[AdminLevel, pd.DataFrame]) -> list[Issue]:
     return [
         *check_duplicates(tables),
         *check_area_codes(tables[2]),
-        *check_rounds(tables[2], known),
+        *check_rounds(tables[2]),
         *check_levels_agree(tables),
         *check_coverage(tables[2]),
     ]

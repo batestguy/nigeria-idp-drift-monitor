@@ -13,8 +13,9 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 
-# Data: tracked by DVC, never by git
-/data/
+# Data: tracked by DVC, never by git (the small .dvc pointer files are)
+/data/*
+!/data/*.dvc
 *.parquet
 *.duckdb
 *.duckdb.wal

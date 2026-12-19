@@ -1,20 +1,17 @@
-from datetime import date
-
 import pandas as pd
 import pytest
 from conftest import OP_A, make_admin2, roll_up
 
 from dtm_sentinel import gates
 from dtm_sentinel.contract import validate
-from dtm_sentinel.rounds import RoundMark
 
 
 def tables_from(admin2):
     return {level: validate(roll_up(admin2, level), level) for level in (0, 1, 2)}
 
 
-def found(tables, known=None):
-    return {(i.severity, i.gate) for i in gates.run_gates(tables, known or {})}
+def found(tables):
+    return {(i.severity, i.gate) for i in gates.run_gates(tables)}
 
 
 def test_clean_data_raises_nothing():
@@ -47,20 +44,11 @@ def test_round_gap_and_known_gap(monkeypatch):
     assert found(tables) == set()
 
 
-def test_gap_since_last_ingested_round():
-    known = {OP_A: RoundMark(round=3, reporting_date=date(2023, 6, 30))}
-    assert found(tables_from(make_admin2(rounds=range(4, 5))), known) == set()
-    assert found(tables_from(make_admin2(rounds=range(5, 6))), known) == {("error", "round-gaps")}
-
-
 def test_dates_must_move_forward():
     tables = tables_from(make_admin2())
     for df in tables.values():
         df.loc[df["roundNumber"] == 3, "reportingDate"] = pd.Timestamp("2021-01-31")
     assert found(tables) == {("error", "round-dates")}
-    known = {OP_A: RoundMark(round=3, reporting_date=date(2030, 1, 1))}
-    new = tables_from(make_admin2(rounds=range(4, 5)))
-    assert found(new, known) == {("error", "round-dates")}
 
 
 @pytest.mark.parametrize("known", [False, True])

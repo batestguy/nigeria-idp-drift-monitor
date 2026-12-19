@@ -66,18 +66,11 @@ class FakeSource:
 
     def __init__(self, admin2: pd.DataFrame) -> None:
         self.tables = {0: roll_up(admin2, 0), 1: roll_up(admin2, 1), 2: admin2}
-        self.calls: list[tuple[int, str | None, int | None]] = []
+        self.calls: list[int] = []
 
-    def fetch(
-        self, level: AdminLevel, *, operation: str | None = None, from_round: int | None = None
-    ) -> pd.DataFrame:
-        self.calls.append((level, operation, from_round))
-        df = self.tables[level]
-        if operation is not None:
-            df = df[df["operation"] == operation]
-        if from_round is not None:
-            df = df[df["roundNumber"] >= from_round]
-        return df.reset_index(drop=True)
+    def fetch(self, level: AdminLevel) -> pd.DataFrame:
+        self.calls.append(level)
+        return self.tables[level].reset_index(drop=True)
 
 
 @pytest.fixture(autouse=True)
