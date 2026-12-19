@@ -2,6 +2,20 @@
 
 Short, dated record of project decisions that are not tool choices. Tool choices and their sources are in `docs/tooling-decisions.md`. Newest first.
 
+## 2026-12-19: North-Central/North-West round 9, local figures not used in the baseline
+
+**Decision.** Stage 3 ignores the Admin 2 (local area) figures of North-Central/North-West round 9 (December 2021) and keeps its Admin 1 (state) totals. Bronze and silver keep the round as received. For local areas, round 10 is compared with round 8. To be applied when the stage 3 code is written.
+
+**Why.** The local figures served by the API disagree with IOM's own publications for the same round:
+- The API's eight state totals equal the [round 9 report](https://migration.iom.int/sites/g/files/tmzbdl1461/files/reports/Round%209%20North-central%20and%20North-west%20mobility%20report.pdf) (March 2022) exactly.
+- None of the 17 round 9 local figures read from that report and the [population variation dashboard](https://migration.iom.int/sites/g/files/tmzbdl1461/files/reports/DTM%20Nigeria%20-%20NCNW%20Round%209%20Dashboard%20of%20IDP%20Population%20Variation_0.pdf) matches the API. Guma is 123,989 in the report and 57,212 in the API; Sabon Birni is 13,626 and 10,426. The dashboard's round 8 figures do match the API.
+- Some values sit on the wrong area: the API gives Sabon Birni's 13,626 to Shagari, and Rabah's 10,426 to Sabon Birni. Whether all the differences come from mislabelling is not established.
+- IOM's [round 9 location assessment file](https://data.humdata.org/dataset/nigeria-displacement-data-north-central-west-location-assessment-iom-dtm) covers fewer people (788,284 against 969,757), so it cannot replace the API figures. Summed by local area, it is close to API rounds 8 and 10 (median absolute log difference 0.06 and 0.19) and far from API round 9 (0.93).
+
+All sources accessed 2026-12-19. Alternatives: drop the round entirely (loses state totals that are confirmed), or keep it (false jumps would loosen the local thresholds).
+
+**Contact with IOM.** The owner will follow up at the end of the project. Until permission is settled, the terms-of-use entry below still applies: no raw data and no stage 5 output in public. The same licence text appears on the Humanitarian Data Exchange page, so that check is closed.
+
 ## 2026-12-19: stage 2 storage choices
 
 **The private data copy lives in a folder on the owner's drive D** (a DVC "local remote"; owner's choice). The path is in `.dvc/config.local`, which is not committed. It replaces DagsHub as the DVC remote for now; DagsHub is still planned for MLflow. Alternatives offered: a private DagsHub project, a private Google Drive folder. Costs accepted: no copy outside this computer, and a scheduled GitHub Action cannot reach the folder, so **this must be revisited before stage 7**.
