@@ -14,8 +14,13 @@ __pycache__/
 .ruff_cache/
 
 # Data: tracked by DVC, never by git (the small .dvc pointer files are)
-/data/*
-!/data/*.dvc
+# Folders are named one by one: with "/data/*", DVC stops looking in data/ and silently leaves
+# data/bronze.dvc out of `dvc push`, `dvc pull` and `dvc status`.
+/data/bronze/
+/data/silver/
+/data/incoming/
+/data/raw_inspect/
+/data/**/*.csv
 *.parquet
 *.duckdb
 *.duckdb.wal
