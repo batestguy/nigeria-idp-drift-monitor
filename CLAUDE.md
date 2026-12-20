@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-**Stages 1 (ingest), 2 (store), 3 (baseline) and 4 (train, local MLflow with runs copied to Databricks) are built; stage 5 (drift and review) is being built; stages 6 to 8 are not.** Stage 5 choices: the 2026-12-20 entry in `docs/decision-log.md`. See the stage 4 entries in `docs/decision-log.md`. The alert rule is in `policy.toml`, explained in `docs/threshold-policy.md`. `MLflowproject.txt` is the full plan, `docs/tooling-decisions.md` the tool reasons, `docs/decision-log.md` the project decisions, including data quirks found in the real API. Read the 2026-12-19 entries before touching data: BA and SA rows are two measurements of the same people and must never be summed.
+**Stages 1 (ingest), 2 (store), 3 (baseline) and 4 (train, local MLflow with runs copied to Databricks) are built; stage 5 (drift and review) is built and its first reports are published (13 flags waiting for review); stages 6 to 8 are not.** Stage 5 choices: the 2026-12-20 entry in `docs/decision-log.md`. See the stage 4 entries in `docs/decision-log.md`. The alert rule is in `policy.toml`, explained in `docs/threshold-policy.md`. `MLflowproject.txt` is the full plan, `docs/tooling-decisions.md` the tool reasons, `docs/decision-log.md` the project decisions, including data quirks found in the real API. Read the 2026-12-19 entries before touching data: BA and SA rows are two measurements of the same people and must never be summed.
 
 ## What this project is
 
