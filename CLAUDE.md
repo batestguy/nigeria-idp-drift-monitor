@@ -30,7 +30,7 @@ The owner is learning MLOps, coming from a statistics / data-science background.
 4. **train**: a simple detector (isolation forest or thresholded change score) logged to MLflow with the DVC snapshot hash, `dtmapi` version, Python version and lockfile. Registry aliases `candidate` / `production`, at least three versions, and a one-command rollback.
 5. **drift**: Evidently presets per new round against the reference, mapped to a plain-language summary. Review gate `PENDING_REVIEW → CONFIRMED | DISMISSED`, with reviewer ID, timestamp and rationale, written to an **append-only** audit log (JSONL or SQLite). Never overwrite past decisions.
 6. **serve**: FastAPI with `/health` and `/drift-status/{state}`, plus a pending-review view. Docker, with `docker-compose up` running ingest → drift → report end to end. A runbook for a non-technical operations officer.
-7. **automate**: GitHub Actions CI (lint, type-check, pytest on mocked responses) and a daily scheduled round check. Document the 60-day-inactivity schedule shutdown in the README.
+7. **automate**: GitHub Actions CI (lint, type-check, pytest on mocked responses) and a month-end scheduled round check plus a manual "check now" trigger (decision 2026-12-20). Document the 60-day-inactivity schedule shutdown in the README.
 8. **publish**: README order is: what it does → architecture → quickstart → walkthrough → design decisions → limitations. Add a "reuse in another country" config note and a v1.0 tag. Definition of done: a stranger sets one API key, runs one command, and sees a drift report within 30 minutes.
 
 ## Tool choices (decided 2026-12-17)

@@ -167,7 +167,7 @@ Phases:
 
 CI workflow: lint, type-check, pytest with mocked API responses.
 
-Scheduled workflow: daily check for a new round; exit early if none.
+Scheduled workflow: check for a new round at each month's end (changed from daily on 2026-12-20, see docs/decision-log.md), plus a manual trigger; exit early if none.
 
 On new round: ingest → validate → DVC add → drift → report → update audit log → commit state, audit log and lineage.json back to the repo → rebuild the GitHub Pages status page → ntfy push if any alert is PENDING_REVIEW.
 

@@ -2,6 +2,23 @@
 
 Short, dated record of project decisions that are not tool choices. Tool choices and their sources are in `docs/tooling-decisions.md`. Newest first.
 
+## 2026-12-20: check for a new round at each month's end, not daily
+
+**Decision (owner's choice).** The scheduled workflow (stage 7) checks for a new round once, on the last day of each month, and can also be started by hand ("check now", `workflow_dispatch`). This replaces the daily check in the original plan.
+
+**Why.** Rounds are far apart and irregular. Gaps between consecutive rounds, from `data/gold/features.parquet` (Admin 2, first reporting date per round, days ÷ 30.44):
+
+| Series | Rounds | Typical gap (median) | Shortest | Longest |
+|---|---|---|---|---|
+| North-East (Lake Chad Basin Crisis) | 52, Dec 2014 to Mar 2026 | 2 months | 1 | 8 |
+| North-Central and North-West | 17, Aug 2019 to Feb 2026 (rounds 3 and 9 absent) | 4 months | 1 | 13 |
+
+North-East gaps have lengthened: mostly 2 months in 2015 to 2018, 3 to 8 months since 2023.
+
+**What it costs.** A new round waits on average about 15 days, at most about a month, before its alerts reach a reviewer (daily: under a day; weekly, the recommended option: up to 7 days). The manual button covers the case where the owner knows a round is out. How long DTM takes to put a round on the API after its reporting date was not checked; if that lag is already weeks, the extra wait matters less.
+
+**For the build.** GitHub's schedule syntax has no "last day of month": schedule on days 28 to 31 and exit early unless tomorrow is the 1st. Scheduled runs can start late under load. The 60-day inactivity shutdown still applies, so the keepalive step (tool decision 6) stays.
+
 ## 2026-12-19: stage 4 built locally (steps a to c), three versions registered
 
 **What exists.** `dtm-sentinel train [--until DATE]`, `promote [VERSION]`, `rollback` and `models` (`train.py`, with the model itself in `change_score.py`). Versions 1, 2 and 3 were trained from commit `8a89b96` with the cut-offs planned below. The owner then practised on the real store: promoted version 2, promoted version 3, rolled back to 2, and promoted 3 again. Version 3 now holds both `candidate` and `production`. Step d (tour of the MLflow screen) is started; step e (DagsHub) remains.
