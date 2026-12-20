@@ -2,7 +2,7 @@
 
 An MLOps pipeline that watches IOM Displacement Tracking Matrix (DTM) figures on internally displaced people in Nigeria, flags unusual changes per state and LGA, and routes each alert to a human reviewer.
 
-**Status:** fetching, validation, storage, the baseline and local model versions work (stages 1 to 4 of 8). The baseline scores every change against the area's own past; the rule and its limits are in `docs/threshold-policy.md`. Model versions are kept in a local MLflow store; connecting a hosted one is still to do. Drift reports and human review are not built yet. The plan is in `MLflowproject.txt`; tool decisions and their sources are in `docs/tooling-decisions.md`.
+**Status:** fetching, validation, storage, the baseline, model versions, and round reports with human review work (stages 1 to 5 of 8). The baseline scores every change against the area's own past; the rule and its limits are in `docs/threshold-policy.md`. Model versions are kept in a local MLflow store, and their settings and scores (never model files) can be copied to Databricks. The web service, scheduled checks and the v1.0 release are not built yet. The plan is in `MLflowproject.txt`; tool decisions and their sources are in `docs/tooling-decisions.md`.
 
 ## Getting the data
 
@@ -29,6 +29,16 @@ uv run mlflow server --backend-store-uri sqlite:///mlflow.db   # browse runs at 
 ```
 
 Every version records its data hash, git commit, settings, scores, package versions and lockfile. `train` stops if the code is not committed or the data is out of date. Set `MLFLOW_DISABLE_TELEMETRY=true` before using the `mlflow` command directly. The store stays on your machine because model files hold per-area values derived from DTM data.
+
+## Round reports and review
+
+```
+uv run dtm-sentinel drift      # check each series' newest round: reports in reports/, flags in audit/events.jsonl
+uv run dtm-sentinel pending    # list flags waiting for a decision
+uv run dtm-sentinel review FLAG_ID --confirm --reviewer ID --reason "why"   # or --dismiss / --note
+```
+
+A flag means a figure moved far more than usual for that area. It is a question for a person, not a finding. Decisions are added to the logbook and never overwritten. How to read a report and decide a flag: `docs/review-guide.md`. The first reports (North-East round 52, North-Central/North-West round 19) are in `reports/`.
 
 ## Setup (development)
 
