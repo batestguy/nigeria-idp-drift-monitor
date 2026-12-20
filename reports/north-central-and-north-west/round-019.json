@@ -1,0 +1,186 @@
+{
+  "operation": "North Central and North West",
+  "round": 19,
+  "reporting_date": "2026-02-28",
+  "model_version": "4",
+  "model_data_until": "2026-02-27",
+  "checked_at": "2026-12-20T16:23:49Z",
+  "areas": {
+    "reported": 206,
+    "first_time": 5,
+    "scored": 193,
+    "not_scored": 8,
+    "flagged": 6
+  },
+  "flagged": [
+    {
+      "admin_level": 2,
+      "admin_code": "NG034003",
+      "area": "Dange-Shuni (Sokoto)",
+      "alert_id": "north-central-and-north-west/r19/a2/NG034003",
+      "prev_round": 18,
+      "prev_idps": 4615,
+      "idps": 90,
+      "change": -4525,
+      "percent_change": -98.0,
+      "score": -5.9,
+      "day_limits_agree": true,
+      "main_cause": "Conflict and insecurity",
+      "review": "PENDING_REVIEW"
+    },
+    {
+      "admin_level": 2,
+      "admin_code": "NG034020",
+      "area": "Tureta (Sokoto)",
+      "alert_id": "north-central-and-north-west/r19/a2/NG034020",
+      "prev_round": 18,
+      "prev_idps": 15068,
+      "idps": 1826,
+      "change": -13242,
+      "percent_change": -87.9,
+      "score": -3.62,
+      "day_limits_agree": true,
+      "main_cause": "Conflict and insecurity",
+      "review": "PENDING_REVIEW"
+    },
+    {
+      "admin_level": 2,
+      "admin_code": "NG021018",
+      "area": "Kaita (Katsina)",
+      "alert_id": "north-central-and-north-west/r19/a2/NG021018",
+      "prev_round": 18,
+      "prev_idps": 3230,
+      "idps": 1992,
+      "change": -1238,
+      "percent_change": -38.3,
+      "score": -3.43,
+      "day_limits_agree": true,
+      "main_cause": "Conflict and insecurity",
+      "review": "PENDING_REVIEW"
+    },
+    {
+      "admin_level": 2,
+      "admin_code": "NG019001",
+      "area": "Birnin-Gwari (Kaduna)",
+      "alert_id": "north-central-and-north-west/r19/a2/NG019001",
+      "prev_round": 18,
+      "prev_idps": 11394,
+      "idps": 7601,
+      "change": -3793,
+      "percent_change": -33.3,
+      "score": -3.18,
+      "day_limits_agree": true,
+      "main_cause": "Conflict and insecurity",
+      "review": "PENDING_REVIEW"
+    },
+    {
+      "admin_level": 2,
+      "admin_code": "NG021001",
+      "area": "Bakori (Katsina)",
+      "alert_id": "north-central-and-north-west/r19/a2/NG021001",
+      "prev_round": 18,
+      "prev_idps": 4298,
+      "idps": 2220,
+      "change": -2078,
+      "percent_change": -48.3,
+      "score": -2.83,
+      "day_limits_agree": true,
+      "main_cause": "Conflict and insecurity",
+      "review": "PENDING_REVIEW"
+    },
+    {
+      "admin_level": 2,
+      "admin_code": "NG037007",
+      "area": "Gusau (Zamfara)",
+      "alert_id": "north-central-and-north-west/r19/a2/NG037007",
+      "prev_round": 18,
+      "prev_idps": 51316,
+      "idps": 34892,
+      "change": -16424,
+      "percent_change": -32.0,
+      "score": -2.78,
+      "day_limits_agree": true,
+      "main_cause": "Conflict and insecurity",
+      "review": "PENDING_REVIEW"
+    }
+  ],
+  "went_quiet": [
+    {
+      "admin_level": 2,
+      "admin_code": "NG020003",
+      "area": "Bagwai (Kano)",
+      "last_round": 18,
+      "last_idps": 37
+    }
+  ],
+  "cause_changed": [
+    {
+      "admin_level": 1,
+      "admin_code": "NG023",
+      "area": "Kogi",
+      "from": "Natural disaster",
+      "to": "Conflict and insecurity"
+    },
+    {
+      "admin_level": 2,
+      "admin_code": "NG020016",
+      "area": "Gaya (Kano)",
+      "from": "Natural disaster",
+      "to": "Conflict and insecurity"
+    },
+    {
+      "admin_level": 2,
+      "admin_code": "NG020023",
+      "area": "Kibiya (Kano)",
+      "from": "Conflict and insecurity",
+      "to": "Natural disaster"
+    },
+    {
+      "admin_level": 2,
+      "admin_code": "NG020041",
+      "area": "Tudun Wada (Kano)",
+      "from": "Conflict and insecurity",
+      "to": "Natural disaster"
+    },
+    {
+      "admin_level": 2,
+      "admin_code": "NG021024",
+      "area": "Mai'adua (Katsina)",
+      "from": "Natural disaster",
+      "to": "Conflict and insecurity"
+    },
+    {
+      "admin_level": 2,
+      "admin_code": "NG021030",
+      "area": "Rimi (Katsina)",
+      "from": "Conflict and insecurity",
+      "to": "Natural disaster"
+    },
+    {
+      "admin_level": 2,
+      "admin_code": "NG026003",
+      "area": "Doma (Nasarawa)",
+      "from": "Natural disaster",
+      "to": "Conflict and insecurity"
+    },
+    {
+      "admin_level": 2,
+      "admin_code": "NG034015",
+      "area": "Silame (Sokoto)",
+      "from": "Conflict and insecurity",
+      "to": "Natural disaster"
+    }
+  ],
+  "day_limits_only": [],
+  "saw_round": false,
+  "warnings": [],
+  "opened": [
+    "north-central-and-north-west/r19/a2/NG034003",
+    "north-central-and-north-west/r19/a2/NG034020",
+    "north-central-and-north-west/r19/a2/NG021018",
+    "north-central-and-north-west/r19/a2/NG019001",
+    "north-central-and-north-west/r19/a2/NG021001",
+    "north-central-and-north-west/r19/a2/NG037007"
+  ],
+  "still_pending": []
+}

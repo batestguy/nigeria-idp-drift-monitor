@@ -48,7 +48,7 @@ Full reasons, sources and open checks: `docs/tooling-decisions.md`. Where it dis
 
 Unchanged: DVC, MLflow `candidate` / `production` aliases, `dtmapi==0.2.1`, DuckDB on Parquet (DuckLake noted, not adopted).
 
-**Publishing (owner's decision, 2026-12-20).** Stage 5 reports and the review logbook are to be published in the public repo; IOM was emailed for permission and told publishing starts 2027-01-05. Raw bronze/silver data stays private.
+**Publishing (owner's decision, 2026-12-20).** Stage 5 reports and the review logbook are to be published in the public repo; IOM was emailed for permission and told publishing starts 2027-01-05. The owner then published early, on 2026-12-20 (decision log); if IOM objects, remove `reports/` and `audit/` in a new commit. Raw bronze/silver data stays private.
 
 ## Rules specific to this repo
 

@@ -2,6 +2,12 @@
 
 Short, dated record of project decisions that are not tool choices. Tool choices and their sources are in `docs/tooling-decisions.md`. Newest first.
 
+## 2026-12-20: publish stage 5 output now, not on 2027-01-05
+
+**Owner's decision.** The first reports and the review logbook are pushed to the public repo on 2026-12-20, two weeks before the date given to IOM, because of time. If IOM objects, the `reports/` and `audit/` folders are removed in a new commit. Removing them does not erase them from git history, which anyone who cloned or forked the repo keeps; rewriting history was not planned. Raw bronze/silver data stays private (unchanged).
+
+**First real check.** Version 4 (data up to 2026-02-27) was trained and promoted so that production had not seen the newest rounds: Lake Chad Basin round 52 (2026-03-31) and North Central and North West round 19 (2026-02-28). `dtm-sentinel drift` opened 13 flags (7 and 6), listed 1 area that went quiet and noted 8 changes of main cause. Version 3 (data up to 2026-03-31) remains registered; `rollback` returns to it.
+
 ## 2026-12-20: stage 5 choices, publishing, and no Evidently
 
 **Owner's decisions.**
