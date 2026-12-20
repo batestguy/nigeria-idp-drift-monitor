@@ -115,6 +115,8 @@ Data: the latest round's gold features vs the persisted reference window; the li
 
 Goal: when a state or LGA moves outside threshold, generate a plain-language report and route it to a human reviewer before any alert status is assigned. The reviewer's decision — confirm, dismiss, or annotate — is recorded as an audit event, not silently overwritten.
 
+Update (2026-12-20): Evidently was dropped because version 0.7.23 fails on pandas 3; each round's report is a plain Markdown/JSON page written by the project. The production model version decides flags; quiet areas and main-cause changes are listed, not flagged; a version that already saw the round opens no flags. See docs/decision-log.md, 2026-12-20. Built so far: dtm-sentinel drift, pending, review.
+
 Tools: the per-unit change score from Stage 3 decides alerts; Evidently (DataDriftPreset, DataSummaryPreset, reports as HTML/JSON) produces the reports beside them but does not decide alerts, because one round has too few rows (at most about 37 states and about 774 LGAs, fewer in DTM coverage) for its statistical tests. Review queue: an append-only JSONL audit log committed to the repo. Notification: ntfy push from GitHub Actions when an alert enters PENDING_REVIEW.
 
 Phases:
