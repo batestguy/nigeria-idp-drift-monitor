@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-**Stages 1 (ingest), 2 (store), 3 (baseline) and 4 (train, local MLflow only) are built; DagsHub and stages 5 to 8 are not.** See the stage 4 entries in `docs/decision-log.md`. The alert rule is in `policy.toml`, explained in `docs/threshold-policy.md`. `MLflowproject.txt` is the full plan, `docs/tooling-decisions.md` the tool reasons, `docs/decision-log.md` the project decisions, including data quirks found in the real API. Read the 2026-12-19 entries before touching data: BA and SA rows are two measurements of the same people and must never be summed.
+**Stages 1 (ingest), 2 (store), 3 (baseline) and 4 (train, local MLflow with runs copied to Databricks) are built; stages 5 to 8 are not.** See the stage 4 entries in `docs/decision-log.md`. The alert rule is in `policy.toml`, explained in `docs/threshold-policy.md`. `MLflowproject.txt` is the full plan, `docs/tooling-decisions.md` the tool reasons, `docs/decision-log.md` the project decisions, including data quirks found in the real API. Read the 2026-12-19 entries before touching data: BA and SA rows are two measurements of the same people and must never be summed.
 
 ## What this project is
 
@@ -39,7 +39,7 @@ Full reasons, sources and open checks: `docs/tooling-decisions.md`. Where it dis
 
 1. **Records in the repo.** The scheduled Action commits `state/latest_round.json`, the append-only audit log (JSONL) and `lineage.json`.
 2. **Status page on GitHub Pages**, rebuilt after each run. FastAPI + Docker for the local `docker-compose up` demo. A read-only Render deploy comes near the end.
-3. **MLflow runs locally first** (`mlflow.db`, git-ignored; set `MLFLOW_DISABLE_TELEMETRY=true`), then **DagsHub, public repo**, hosts it. Never push the `reference` table or a model holding it: it contains raw figures. The DVC remote is a private folder on drive D (2026-12-19), to be revisited before stage 7.
+3. **MLflow runs locally first** (`mlflow.db`, git-ignored; set `MLFLOW_DISABLE_TELEMETRY=true`), and finished runs are copied to **Databricks Free Edition** (`/Shared/dtm-sentinel`; DagsHub registration was closed, 2026-12-20): settings, scores and tags only, never a file. The local store stays the master copy and keeps the registry and aliases. Never push the `reference` table or a model holding it: it contains raw figures. The DVC remote is a private folder on drive D (2026-12-19), to be revisited before stage 7.
 4. **Alerts = per-unit change score** against each unit's reference window, thresholds written down (stage 3); expected value picked by backtest, A vs B (decision 4a). Evidently 0.7.x (pinned) only renders HTML/JSON reports; it does not decide alerts.
 5. **Reviewer input = CLI command** that appends a CONFIRMED / DISMISSED / annotation event (reviewer ID, UTC timestamp, rationale) and commits it.
 6. **Keepalive step** in the scheduled workflow against GitHub's 60-day inactivity shutdown; documented in the README.
@@ -70,6 +70,6 @@ Unchanged: DVC, MLflow `candidate` / `production` aliases, `dtmapi==0.2.1`, Duck
 - DVC remote on a new machine: `uv run dvc remote add --local -d private <folder>`. Bronze files are never edited or deleted.
 - Tests: `uv run pytest` · Single test: `uv run pytest tests/test_x.py::test_name`
 - Versions checked 2026-12-17 on PyPI: dtmapi 0.2.1, evidently 0.7.23, mlflow 3.18.1, all support Python 3.12. mlflow is now pinned at 3.18.2; evidently is added in stage 5.
-- Models: `uv run dtm-sentinel train [--until DATE]` (commit first; it refuses uncommitted code or stale data), `promote [VERSION]`, `rollback`, `models`.
+- Models: `uv run dtm-sentinel train [--until DATE] [--databricks]` (commit first; it refuses uncommitted code or stale data), `promote [VERSION]`, `rollback`, `models`, `mirror` (copy runs Databricks lacks; needs `DATABRICKS_HOST` and `DATABRICKS_TOKEN` in `.env`; exit 3 if the copy fails, local runs unchanged).
 - MLflow screen: `uv run mlflow server --backend-store-uri sqlite:///mlflow.db` with `MLFLOW_DISABLE_TELEMETRY=true`, then http://127.0.0.1:5000
-- Still to fill in: `docker-compose up`. Before relying on them, re-check the DagsHub, Render and DTM terms pages live (list in `docs/tooling-decisions.md`).
+- Still to fill in: `docker-compose up`. Before relying on them, re-check the Databricks Free Edition, Render and DTM terms pages live (list in `docs/tooling-decisions.md`).

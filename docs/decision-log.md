@@ -2,6 +2,18 @@
 
 Short, dated record of project decisions that are not tool choices. Tool choices and their sources are in `docs/tooling-decisions.md`. Newest first.
 
+## 2026-12-20: Databricks Free Edition replaces DagsHub for hosted runs (stage 4 step e)
+
+**What happened.** On 2026-12-20 DagsHub's sign-up page read "Registration is closed. New accounts cannot be created at this time." No announcement explaining it was found. Alternatives were compared (self-hosted MLflow on Hugging Face Spaces or Render with a free Neon database, Weights & Biases, Comet, Databricks). The owner chose Databricks Free Edition, partly because MLflow on Databricks is a widely recognised skill. Job-ad surveys put MLflow in just under a third of MLOps postings ([LevStack](https://levstack.io/en/blog/mlops-resume-keywords-ats-2026/), method unverified); no reliable count for Databricks was found.
+
+**Decision.** `dtm-sentinel mirror` (or `train --databricks`) copies finished local runs to the Databricks experiment `/Shared/dtm-sentinel`: settings, scores and tags only, plus `model_version`, `local_run_id` and `model_file = kept local` tags. No file is ever sent, so the model file and its per-area wobbles stay local, as the owner decided, even though the workspace need not be private. The local store stays the master copy, and the registry with its `candidate` / `production` aliases stays local, because Unity Catalog aliases need an uploaded model. `mlflow.*` tags are not copied (they name the local Windows user and paths), except the run name. Databricks adds its own `mlflow.user` tag holding the login email, visible to anyone who can see the workspace.
+
+**Checked.** Databricks' [Free Edition limits page](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations) (updated Nov 16, 2026, read 2026-12-20): no cost, "meant for non-commercial use", serverless compute with a daily quota, and accounts inactive "for a prolonged period" may be deleted. It says nothing about MLflow, access tokens or public viewing. In practice, on 2026-12-20, a personal access token from the laptop reached the workspace, and versions 1 to 3 were copied: all three FINISHED, settings and scores identical to the local runs, zero files. A test fails if any file reaches the target store; it was confirmed to fail when the copy step was changed to send one.
+
+**Known issue fixed.** MLflow prints an emoji after each remote run, which the Windows console cannot show; the first copy stopped with a complete run still marked RUNNING (repaired by hand). The CLI now replaces such characters, and any failure marks the copied run FAILED so the next `mirror` sends it again.
+
+**Still open.** Whether strangers can view the workspace without logging in (probably not), so the public view remains the planned GitHub Pages status page. The token expires after 90 days. The DVC remote decision before stage 7 had assumed private DagsHub; it needs a new answer.
+
 ## 2026-12-20: check for a new round at each month's end, not daily
 
 **Decision (owner's choice).** The scheduled workflow (stage 7) checks for a new round once, on the last day of each month, and can also be started by hand ("check now", `workflow_dispatch`). This replaces the daily check in the original plan.

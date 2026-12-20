@@ -49,6 +49,8 @@ A static page, rebuilt by Actions after each run, shows the current drift status
 
 > **Update 2026-12-19 (stage 4 plan).** MLflow runs locally first (`mlflow.db`, not committed); DagsHub is connected once the three versions and the rollback work. Read live that day: the [pricing page](https://dagshub.com/pricing) lists "Unlimited experiment tracking for public repositories" on the free plan, and the [MLflow page](https://dagshub.com/docs/integration_guide/mlflow_tracking/) says the model registry is supported. Neither mentions version aliases, supported MLflow versions or reading without an account, so test these before relying on them.
 
+> **Update 2026-12-20 (stage 4 step e).** DagsHub registration was closed, so hosted runs go to **Databricks Free Edition** instead: settings, scores and tags only, no files, registry and aliases kept local. See `docs/decision-log.md` (2026-12-20). The text below is kept as the original reasoning.
+
 DagsHub hosts the MLflow tracking server and the DVC remote in one place.
 
 **Why public.** The free Individual plan is reported to cap private repos at about 100 experiment runs and to restrict private repos to non-commercial use; public repos are reported as unlimited.
