@@ -61,6 +61,8 @@ DagsHub hosts the MLflow tracking server and the DVC remote in one place.
 
 ### 4. Alert rule = per-unit change score; Evidently for reports only
 
+**Update 2026-12-20: Evidently dropped.** `evidently==0.7.23`, the newest release, fails on import with pandas 3.1.2, so reports are plain Markdown/JSON pages written by the project. Details in `docs/decision-log.md` (2026-12-20, stage 5). The text below is kept as the original reasoning.
+
 Each admin unit gets a change score for the new round against its own reference window. Thresholds are written down in the repo (stage 3, threshold policy). Crossing a threshold creates a `PENDING_REVIEW` event.
 
 Evidently, pinned to a 0.7.x release, produces the HTML/JSON drift reports that sit beside the alerts. It does not decide alerts.

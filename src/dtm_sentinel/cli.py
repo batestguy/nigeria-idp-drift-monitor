@@ -52,6 +52,22 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("version", nargs="?", help="version number (default: the candidate)")
     commands.add_parser("rollback", help="put the previous production version back")
     commands.add_parser("models", help="list the registered model versions")
+    cmd = commands.add_parser("drift", help="check the newest rounds and open flags for review")
+    cmd.add_argument("--gold-dir", type=Path, default=Path("data/gold"))
+    cmd.add_argument("--reports-dir", type=Path, default=Path("reports"))
+    cmd.add_argument("--log", type=Path, default=Path("audit/events.jsonl"))
+    cmd = commands.add_parser("pending", help="list flags waiting for a reviewer")
+    cmd.add_argument("--log", type=Path, default=Path("audit/events.jsonl"))
+    cmd = commands.add_parser("review", help="confirm, dismiss or annotate a flag")
+    cmd.add_argument("alert_id", help="a flag ID, as `pending` lists them")
+    choice = cmd.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--confirm", action="store_true", help="the change is real")
+    choice.add_argument("--dismiss", action="store_true", help="a false alarm")
+    choice.add_argument("--note", action="store_true", help="add a remark, no decision")
+    cmd.add_argument("--reviewer", required=True, help="who is deciding")
+    cmd.add_argument("--reason", required=True, help="why, in a sentence")
+    cmd.add_argument("--no-commit", action="store_true", help="write the event but do not commit")
+    cmd.add_argument("--log", type=Path, default=Path("audit/events.jsonl"))
     args = parser.parse_args(argv)
     run = {
         "ingest": _ingest,
@@ -62,6 +78,9 @@ def main(argv: list[str] | None = None) -> int:
         "promote": _model,
         "rollback": _model,
         "models": _model,
+        "drift": _drift,
+        "pending": _pending,
+        "review": _review,
     }
     return run[args.command](args)
 
@@ -82,6 +101,64 @@ def _baseline(args: argparse.Namespace) -> int:
             f"WARNING the backtest now prefers {report['backtest_winner']!r}, but scores use "
             f"{report['expected_value_method']!r}: review docs/threshold-policy.md"
         )
+    return EXIT_OK
+
+
+def _drift(args: argparse.Namespace) -> int:
+    from dtm_sentinel import audit, drift, train  # here: importing MLflow takes seconds
+
+    try:
+        train.connect()
+        model, version, until = drift.production()
+        reports = drift.check(args.gold_dir, model, version, until, args.reports_dir, args.log)
+    except (drift.DriftError, train.ModelError, audit.AuditError) as exc:
+        print(f"STOPPED: no report written, no flag opened.\n{exc}", file=sys.stderr)
+        return EXIT_INVALID_DATA
+    for r in reports:
+        a = r.areas
+        print(
+            f"{r.operation}, round {r.round}: {a['flagged']} flagged ({len(r.opened)} new), "
+            f"{len(r.went_quiet)} went quiet, {len(r.cause_changed)} changed main cause, "
+            f"{a['not_scored']} not judged"
+        )
+        for warning in r.warnings:
+            print(f"WARNING {warning}")
+    print(f"Reports written to {args.reports_dir}; flags waiting: `dtm-sentinel pending`.")
+    return EXIT_OK
+
+
+def _pending(args: argparse.Namespace) -> int:
+    from dtm_sentinel import audit
+
+    try:
+        events = audit.read(args.log)
+    except audit.AuditError as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return EXIT_INVALID_DATA
+    details = audit.opened(events)
+    waiting = [key for key, state in audit.states(events).items() if state == audit.PENDING]
+    for key in waiting:
+        d = details[key]
+        print(f"{key}  {d['area']}: {d['prev_idps']:,} to {d['idps']:,} (score {d['score']:+.1f})")
+    print(f"{len(waiting)} flag(s) waiting for review.")
+    return EXIT_OK
+
+
+def _review(args: argparse.Namespace) -> int:
+    from dtm_sentinel import audit
+
+    status = audit.CONFIRMED if args.confirm else audit.DISMISSED if args.dismiss else None
+    try:
+        state = audit.review(args.alert_id, status, args.reviewer, args.reason, args.log)
+    except audit.AuditError as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return EXIT_INVALID_DATA
+    what = "note added" if status is None else state
+    print(f"{args.alert_id}: {what}, recorded in {args.log}.")
+    if not args.no_commit:
+        failed = audit.commit(args.alert_id, what, args.log)
+        if failed:
+            print(f"WARNING recorded but not committed; commit {args.log} by hand.\n{failed}")
     return EXIT_OK
 
 
