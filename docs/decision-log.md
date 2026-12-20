@@ -21,7 +21,7 @@ North-East gaps have lengthened: mostly 2 months in 2015 to 2018, 3 to 8 months 
 
 ## 2026-12-19: stage 4 built locally (steps a to c), three versions registered
 
-**What exists.** `dtm-sentinel train [--until DATE]`, `promote [VERSION]`, `rollback` and `models` (`train.py`, with the model itself in `change_score.py`). Versions 1, 2 and 3 were trained from commit `8a89b96` with the cut-offs planned below. The owner then practised on the real store: promoted version 2, promoted version 3, rolled back to 2, and promoted 3 again. Version 3 now holds both `candidate` and `production`. Step d (tour of the MLflow screen) is started; step e (DagsHub) remains.
+**What exists.** `dtm-sentinel train [--until DATE]`, `promote [VERSION]`, `rollback` and `models` (`train.py`, with the model itself in `change_score.py`). Versions 1, 2 and 3 were trained from commit `8a89b96` with the cut-offs planned below. The owner then practised on the real store: promoted version 2, promoted version 3, rolled back to 2, and promoted 3 again. Version 3 now holds both `candidate` and `production`. Step d (tour of the MLflow screen) was finished on 2026-12-20; step e (DagsHub) remains.
 
 **Choices made while building.**
 - **The model file holds only each area's wobble, not its latest figure.** The caller passes the previous and the new figure. Less to leak, but it is still per-area information derived from DTM data, so `train` only writes to the local store.
