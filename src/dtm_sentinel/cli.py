@@ -18,6 +18,11 @@ EXIT_OK, EXIT_INVALID_DATA, EXIT_SOURCE_FAILED = 0, 1, 3  # argparse itself uses
 
 
 def main(argv: list[str] | None = None) -> int:
+    # The Windows console cannot show some characters MLflow prints (an emoji after each
+    # remote run); without this, printing one stops the program.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(prog="dtm-sentinel")
     commands = parser.add_subparsers(dest="command", required=True)
     cmd = commands.add_parser("ingest", help="fetch and validate new DTM rounds")

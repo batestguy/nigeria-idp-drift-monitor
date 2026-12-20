@@ -69,9 +69,9 @@ def _copy(run: Any, remote: Any, experiment_id: str, version: str | None) -> Non
             remote.log_batch(new_id, params=params[i : i + 100])
         for i in range(0, len(metrics), 1000):
             remote.log_batch(new_id, metrics=metrics[i : i + 1000])
-        remote.log_batch(new_id, tags=[RunTag(SOURCE_RUN, run.info.run_id)])
         remote.set_terminated(new_id, status="FINISHED", end_time=run.info.end_time)
-    except MlflowException as exc:
+        remote.log_batch(new_id, tags=[RunTag(SOURCE_RUN, run.info.run_id)])
+    except Exception as exc:  # any failure, even printing, leaves a FAILED run, sent again later
         remote.set_terminated(new_id, status="FAILED")
         raise train.ModelError(f"copying run {run.info.run_id} failed: {exc}") from exc
 
