@@ -4,6 +4,7 @@ import argparse
 import sys
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from dotenv import load_dotenv
 
@@ -36,6 +37,12 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("--until", type=date.fromisoformat, help="use only rounds up to YYYY-MM-DD")
     cmd.add_argument("--silver-dir", type=Path, default=Path("data/silver"))
     cmd.add_argument("--policy", type=Path, default=Path("policy.toml"))
+    cmd.add_argument(
+        "--databricks", action="store_true", help="also copy the run to Databricks (no model file)"
+    )
+    commands.add_parser(
+        "mirror", help="copy runs Databricks lacks: settings, scores and tags, no model file"
+    )
     cmd = commands.add_parser("promote", help="put a model version into production")
     cmd.add_argument("version", nargs="?", help="version number (default: the candidate)")
     commands.add_parser("rollback", help="put the previous production version back")
@@ -46,6 +53,7 @@ def main(argv: list[str] | None = None) -> int:
         "silver": _silver,
         "baseline": _baseline,
         "train": _model,
+        "mirror": _model,
         "promote": _model,
         "rollback": _model,
         "models": _model,
@@ -73,23 +81,37 @@ def _baseline(args: argparse.Namespace) -> int:
 
 
 def _model(args: argparse.Namespace) -> int:
-    from dtm_sentinel import train  # here, because importing MLflow takes seconds
+    from dtm_sentinel import mirror, train  # here, because importing MLflow takes seconds
 
     try:
         train.connect()
         if args.command == "train":
             version = train.train(args.silver_dir, args.policy, train.provenance(), args.until)
             print(f"Registered version {version} as candidate.")
+        if args.command == "mirror" or (args.command == "train" and args.databricks):
+            return _mirror(mirror)
         elif args.command == "promote":
             print(f"Production is now version {train.promote(args.version)}.")
         elif args.command == "rollback":
             print(f"Production is back to version {train.rollback()}.")
-        else:
+        elif args.command == "models":
             for row in train.versions():
                 print(f"version {row['version']}: data up to {row['until']} {row['aliases']}")
     except (train.ModelError, baseline.BaselineError) as exc:
         print(f"STOPPED: {exc}", file=sys.stderr)
         return EXIT_INVALID_DATA
+    return EXIT_OK
+
+
+def _mirror(mirror: Any) -> int:
+    """A failed copy leaves the local version as it is; `mirror` can be run again later."""
+    load_dotenv(".env")  # DATABRICKS_HOST and DATABRICKS_TOKEN
+    try:
+        sent = mirror.mirror()
+    except mirror.train.ModelError as exc:
+        print(f"Local runs are unchanged; the copy to Databricks failed.\n{exc}", file=sys.stderr)
+        return EXIT_SOURCE_FAILED
+    print(f"Copied {len(sent)} run(s) to Databricks ({mirror.EXPERIMENT}); no model file sent.")
     return EXIT_OK
 
 

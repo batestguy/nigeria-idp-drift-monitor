@@ -9,7 +9,7 @@ import mlflow
 import pandas as pd
 import pytest
 
-from dtm_sentinel import baseline, cli, train
+from dtm_sentinel import baseline, cli, mirror, train
 
 POLICY = Path(__file__).parents[1] / "policy.toml"
 MADE_FROM = {"git_commit": "abc", "dvc_bronze_md5": "def"}
@@ -152,6 +152,45 @@ def test_promote_and_rollback(silver, store):
     with pytest.raises(train.ModelError, match="no earlier"):
         train.rollback()
     assert [str(v) for v in production()] == [first]
+
+
+@pytest.fixture
+def remote(tmp_path, empty_store):
+    """A second throwaway store standing in for Databricks."""
+    folder = tmp_path / "remote"
+    folder.mkdir()
+    shutil.copy(empty_store, folder)
+    uri = f"sqlite:///{(folder / 'mlflow.db').as_posix()}"
+    return mlflow.MlflowClient(tracking_uri=uri, registry_uri=uri)
+
+
+def test_mirror_sends_settings_scores_and_tags_but_no_file(silver, store, remote):
+    version = train.train(silver, POLICY, MADE_FROM, until=day(8))
+    local_run = mlflow.MlflowClient().get_model_version(train.MODEL, version).run_id
+    local = mlflow.get_run(local_run).data
+    assert mirror.mirror(remote.tracking_uri, "/Shared/test") == [local_run]
+
+    experiment = remote.get_experiment_by_name("/Shared/test").experiment_id
+    [copy] = remote.search_runs([experiment])
+    assert copy.data.params == local.params
+    assert copy.data.metrics == local.metrics
+    assert copy.data.tags["git_commit"] == "abc"
+    assert copy.data.tags["model_version"] == version
+    assert copy.data.tags[mirror.SOURCE_RUN] == local_run
+    assert "mlflow.user" not in copy.data.tags  # names the local Windows user
+    assert copy.info.status == "FINISHED"
+    # The point of the design: nothing stored, so no model file and no per-area figures.
+    assert remote.list_artifacts(copy.info.run_id) == []
+    assert list(remote.search_logged_models([experiment])) == []
+    assert remote.search_registered_models() == []
+
+
+def test_mirror_sends_each_run_once(silver, store, remote):
+    train.train(silver, POLICY, MADE_FROM)
+    assert len(mirror.mirror(remote.tracking_uri, "/Shared/test")) == 1
+    assert mirror.mirror(remote.tracking_uri, "/Shared/test") == []
+    train.train(silver, POLICY, MADE_FROM)
+    assert len(mirror.mirror(remote.tracking_uri, "/Shared/test")) == 1
 
 
 def test_too_little_history_is_refused(silver, store):
