@@ -16,7 +16,7 @@ from pathlib import Path
 import pandas as pd
 from dotenv import load_dotenv
 
-from dtm_sentinel import baseline, drift, silver, train
+from dtm_sentinel import baseline, contract, drift, rounds, silver, train
 from dtm_sentinel.ingest import ingest
 from dtm_sentinel.source import DtMSource, Source
 
@@ -90,6 +90,8 @@ def run_pipeline(
     mlflow_dir: Path = Path("."),
     policy_path: Path = Path("policy.toml"),
     source: Source | None = None,
+    *,
+    only_if_new_round: bool = False,
 ) -> PipelineResult:
     """Run the full pipeline end to end, or skip fetching cleanly when no API key is set."""
     _seed_outputs(outputs_dir, seed_dir)
@@ -114,6 +116,23 @@ def run_pipeline(
     baseline_report = outputs_dir / "baseline.json"
     reports_dir = outputs_dir / "reports"
     log_path = outputs_dir / "audit" / "events.jsonl"
+
+    if only_if_new_round:
+        known_state = rounds.load_state(state_path)
+        national = contract.validate(src.fetch(0), 0)
+        if national.empty:
+            raise contract.ContractError("admin 0: the API returned no rows")
+        latest = rounds.latest_rounds(national)
+        vanished = sorted(
+            op
+            for op, mark in known_state.items()
+            if op not in latest or latest[op].round < mark.round
+        )
+        if vanished:
+            raise contract.ContractError(f"survey rounds no longer in the API, series: {vanished}")
+        if not rounds.operations_with_new_rounds(latest, known_state):
+            print("No new round.")
+            return PipelineResult(skipped_ingest=False, checked_only=True)
 
     ingested = ingest(src, state_path, bronze_dir)
     silver.build(bronze_dir, silver_dir, lineage_path)

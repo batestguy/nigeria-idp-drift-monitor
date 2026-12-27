@@ -2,6 +2,15 @@
 
 Short, dated record of project decisions that are not tool choices. Tool choices and their sources are in `docs/tooling-decisions.md`. Newest first.
 
+## 2026-12-27: stage 7 automation, static status page, and notifications
+
+**Design decisions.**
+- **Stateless month-end runner (`pipeline.py --only-if-new-round`).** GitHub Actions runners start with an empty disk, so the scheduled workflow compares only the small national (Admin 0) table against `state/latest_round.json` first and exits immediately when there is no new round. When a new round appears, raw bronze/silver/gold data and an ephemeral MLflow store live only in `/tmp` during the job and are wiped when it ends; no raw DTM data enters git or cloud storage ($0/month). The private DVC archive stays on drive D.
+- **Built-in 45-day keepalive instead of a third-party Action.** GitHub's 60-day auto-disable rule for scheduled workflows on public repositories was confirmed on 2026-12-27 (`docs.github.com`). Rather than adding an external dependency, `scheduled-check.yml` pushes an empty commit if the last commit is older than 45 days.
+- **Static status page (`site.py`).** Reuses `serve.py`'s helpers and live audit-state logic to generate `.nojekyll`, `index.html`, `health.json`, `pending.json`, and per-state HTML/JSON pages with relative links only, so it works on GitHub Pages under the repo subpath and directly from `file://`. `pages.yml` listens to both `push` and `workflow_run` (after `Scheduled Round Check` completes), because commits pushed with the default `GITHUB_TOKEN` do not trigger a separate `push` workflow.
+- **Push notifications (`notify.py`).** Uses the Python standard library to post plain-text alerts to `ntfy.sh` (free hosted limits re-checked 2026-12-27: 4,096 bytes per message, 250 messages/day, 60-request burst refill 1/5s). Skips cleanly when `NTFY_TOPIC` is unset or no flags await review; trims messages to 4,096 bytes; also sends high-priority failure alerts.
+- **Stage 6 live API check note.** On 2026-12-27 IOM DTM API v3 returned 0 rows for Nigeria (`CountryName='Nigeria'`, `Admin0Pcode='NGA'`) and Chad while `get_all_countries` returned 54 countries. The contract gate stopped the live container run safely; the full Linux container pipeline was verified on a read-only copy of the stored bronze rounds.
+
 ## 2026-12-27: stage 6 serving, container setup, and runbook
 
 **Owner's choices.** Start stage 6 while leaving the 13 open flags unreviewed so the waiting-for-review view shows real items. Skip the optional `openpyxl` Excel export for now.

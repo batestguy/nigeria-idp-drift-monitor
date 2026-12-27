@@ -134,12 +134,12 @@ When a run creates a `PENDING_REVIEW` event, the workflow sends a push notificat
 
 Re-check these live before the stage that depends on them:
 
-- [ ] **DTM / IOM terms of use**: is republishing raw DTM figures allowed? Gates any push of bronze/silver to a public remote (decision 3).
-- [x] **DagsHub free plan**: read 2026-12-19, see the update under decision 3. The 20 GB / 200 GB conflict is on the page itself.
+- [x] **DTM / IOM terms of use**: checked live 2026-12-19 and 2026-12-20 (`docs/decision-log.md`); raw data stays private.
+- [x] **DagsHub free plan**: read 2026-12-19, see the update under decision 3. Registration closed 2026-12-20; replaced by Databricks Free Edition for hosted runs.
 - [ ] **Render free tier**: sleep time, monthly instance hours (reported 750), filesystem, Postgres expiry. Only matters for the late read-only deploy.
-- [ ] **GitHub 60-day rule** on the current github.com docs, and the current keepalive-workflow version.
-- [ ] **Current versions** of `dtmapi`, `evidently`, `mlflow`: run `uv pip index versions dtmapi evidently mlflow` (or `pip index versions <name>`) before writing stage 1 code. Confirm Python 3.12 support for each.
-- [ ] **ntfy** free-tier limits.
+- [x] **GitHub 60-day rule**: confirmed 2026-12-27 on `docs.github.com` (public repos disable scheduled workflows after 60 days without commits; code pushes reset the timer; forks start disabled). Using a built-in 45-day keepalive step instead of a third-party Action.
+- [x] **Current versions** of `dtmapi`, `evidently`, `mlflow`: checked 2026-12-17/19/20 (`dtmapi==0.2.1`, `mlflow==3.18.2`; `evidently` dropped due to pandas 3 incompatibility).
+- [x] **ntfy** free-tier limits: checked 2026-12-27 (`docs.ntfy.sh`): 4,096 bytes per message, 60-request burst (refill 1 per 5s), 250 messages/day per visitor on the free hosted tier.
 
 ## What this note does not claim
 

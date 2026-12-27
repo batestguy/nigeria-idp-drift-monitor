@@ -1,0 +1,133 @@
+name: Scheduled Round Check
+
+on:
+  schedule:
+    # GitHub cron has no "last day of month" syntax; run on days 28-31 and exit unless tomorrow is the 1st.
+    - cron: "0 6 28-31 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scheduled-round-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      MLFLOW_DISABLE_TELEMETRY: "true"
+    steps:
+      - name: Decide whether to run today
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          else
+            python3 - <<'PY'
+          import os
+          from datetime import UTC, datetime, timedelta
+
+          is_last_day = (datetime.now(UTC).date() + timedelta(days=1)).day == 1
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"should_run={'true' if is_last_day else 'false'}\n")
+          print(f"Month-end check: is_last_day={is_last_day}")
+          PY
+          fi
+
+      - name: Check out repository
+        if: steps.gate.outputs.should_run == 'true'
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        if: steps.gate.outputs.should_run == 'true'
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python 3.12
+        if: steps.gate.outputs.should_run == 'true'
+        run: uv python install 3.12
+
+      - name: Sync locked environment
+        if: steps.gate.outputs.should_run == 'true'
+        run: uv sync --frozen
+
+      - name: Check for a new DTM round (raw data stays in /tmp)
+        if: steps.gate.outputs.should_run == 'true'
+        env:
+          DTMAPI_SUBSCRIPTION_KEY: ${{ secrets.DTMAPI_SUBSCRIPTION_KEY }}
+        run: |
+          if [ -z "$DTMAPI_SUBSCRIPTION_KEY" ]; then
+            echo "DTMAPI_SUBSCRIPTION_KEY secret is not configured; skipping live round check."
+            exit 0
+          fi
+          uv run dtm-sentinel pipeline \
+            --only-if-new-round \
+            --data-dir /tmp/dtm-data \
+            --mlflow-dir /tmp/dtm-mlflow \
+            --outputs-dir . \
+            --policy policy.toml
+
+      - name: Upload run artifacts
+        if: always() && steps.gate.outputs.should_run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: round-check-records
+          retention-days: 90
+          if-no-files-found: warn
+          path: |
+            reports/
+            lineage.json
+            baseline.json
+            audit/events.jsonl
+
+      - name: Commit and push updated public records
+        id: commit
+        if: steps.gate.outputs.should_run == 'true'
+        run: |
+          changed=$(git status --porcelain -- state/latest_round.json lineage.json baseline.json reports audit/events.jsonl)
+          if [ -z "$changed" ]; then
+            echo "committed=false" >> "$GITHUB_OUTPUT"
+            echo "No public records changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- state/latest_round.json lineage.json baseline.json reports audit/events.jsonl
+          git commit -m "Automated round check: update reports and state"
+          git push
+          echo "committed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Send ntfy alert when flags are pending review
+        if: steps.gate.outputs.should_run == 'true' && steps.commit.outputs.committed == 'true'
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          uv run dtm-sentinel notify \
+            --site-url "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+
+      - name: Keep scheduled workflow active (GitHub 60-day inactivity rule)
+        if: steps.gate.outputs.should_run == 'true' && steps.commit.outputs.committed != 'true'
+        run: |
+          last_ts=$(git log -1 --format=%ct)
+          now_ts=$(date -u +%s)
+          age=$((now_ts - last_ts))
+          # Push an empty commit if the last commit is older than 45 days (3888000 seconds).
+          if [ "$age" -gt 3888000 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "Keep scheduled round check active (GitHub 60-day inactivity rule)"
+            git push
+          else
+            echo "Repository is active (last commit ${age}s ago); no keepalive commit needed."
+          fi
+
+      - name: Send ntfy failure alert
+        if: failure()
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          DTM_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          uv run dtm-sentinel notify --failure "Scheduled round check failed. Inspect GitHub Actions run logs."

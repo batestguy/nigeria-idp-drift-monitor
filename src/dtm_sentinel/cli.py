@@ -83,6 +83,21 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("--seed-dir", type=Path, default=None)
     cmd.add_argument("--mlflow-dir", type=Path, default=Path("."))
     cmd.add_argument("--policy", type=Path, default=Path("policy.toml"))
+    cmd.add_argument(
+        "--only-if-new-round",
+        action="store_true",
+        help="check admin 0 against state first and exit early if no new round exists",
+    )
+    cmd = commands.add_parser("site", help="build a static HTML/JSON status page for GitHub Pages")
+    cmd.add_argument("--out-dir", type=Path, default=Path("_site"))
+    cmd.add_argument("--reports-dir", type=Path, default=Path("reports"))
+    cmd.add_argument("--log", type=Path, default=Path("audit/events.jsonl"))
+    cmd.add_argument("--state", type=Path, default=Path("state/latest_round.json"))
+    cmd.add_argument("--lineage", type=Path, default=Path("lineage.json"))
+    cmd = commands.add_parser("notify", help="send an ntfy alert for pending flags or a failure")
+    cmd.add_argument("--log", type=Path, default=Path("audit/events.jsonl"))
+    cmd.add_argument("--site-url", default=None)
+    cmd.add_argument("--failure", default=None, help="send a failure alert with this message")
     args = parser.parse_args(argv)
     run = {
         "ingest": _ingest,
@@ -98,6 +113,8 @@ def main(argv: list[str] | None = None) -> int:
         "review": _review,
         "serve": _serve,
         "pipeline": _pipeline,
+        "site": _site,
+        "notify": _notify,
     }
     return run[args.command](args)
 
@@ -276,6 +293,7 @@ def _pipeline(args: argparse.Namespace) -> int:
             seed_dir=args.seed_dir,
             mlflow_dir=args.mlflow_dir,
             policy_path=args.policy,
+            only_if_new_round=args.only_if_new_round,
         )
     except (
         ContractError,
@@ -289,6 +307,49 @@ def _pipeline(args: argparse.Namespace) -> int:
         print(f"STOPPED: {exc}", file=sys.stderr)
         return EXIT_INVALID_DATA
     except SourceError as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return EXIT_SOURCE_FAILED
+    return EXIT_OK
+
+
+def _site(args: argparse.Namespace) -> int:
+    from dtm_sentinel import serve, site
+
+    try:
+        summary = site.build_site(
+            reports_dir=args.reports_dir,
+            log_path=args.log,
+            state_path=args.state,
+            lineage_path=args.lineage,
+            out_dir=args.out_dir,
+        )
+    except serve.ServeDataError as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return EXIT_INVALID_DATA
+    print(
+        f"Static status site written to {summary['out_dir']} "
+        f"({summary['state_pages']} state pages, {summary['pending_reviews']} pending)."
+    )
+    return EXIT_OK
+
+
+def _notify(args: argparse.Namespace) -> int:
+    import os
+
+    from dtm_sentinel import audit, notify
+
+    try:
+        if args.failure is not None:
+            notify.notify_failure(args.failure)
+        else:
+            notify.notify_pending(
+                args.log,
+                site_url=args.site_url or os.environ.get("DTM_SITE_URL"),
+            )
+    except audit.AuditError as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return EXIT_INVALID_DATA
+    except notify.NotifyError as exc:
         print(f"STOPPED: {exc}", file=sys.stderr)
         return EXIT_SOURCE_FAILED
     return EXIT_OK

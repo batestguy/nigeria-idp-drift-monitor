@@ -154,3 +154,51 @@ def test_pipeline_runs_end_to_end_and_is_idempotent_on_rerun(
     assert second.bootstrapped_model is None
     assert second.flags_opened == 0
     assert len(audit.read(log)) == len(events_first)
+
+
+def test_pipeline_only_if_new_round_exits_early_without_bronze_and_runs_when_new(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, empty_store: Path
+) -> None:
+    from dtm_sentinel import rounds
+
+    mlflow_dir = tmp_path / "mlflow"
+    mlflow_dir.mkdir()
+    shutil.copy(empty_store, mlflow_dir / "mlflow.db")
+    monkeypatch.chdir(tmp_path)
+
+    outputs = tmp_path / "outputs"
+    state_path = outputs / "state" / "latest_round.json"
+    # Pre-seed state at round 10 while data/bronze stays completely empty (like a cloud runner).
+    rounds.save_state(
+        state_path,
+        {"Series A": rounds.RoundMark(round=10, reporting_date=date(2021, 8, 23))},
+    )
+    same_source = FakeSource(_make_synthetic_admin2(range(1, 11)))
+    checked = pipeline.run_pipeline(
+        data_dir=tmp_path / "data",
+        outputs_dir=outputs,
+        mlflow_dir=mlflow_dir,
+        policy_path=POLICY,
+        source=same_source,
+        only_if_new_round=True,
+    )
+    assert checked.checked_only is True
+    assert checked.reports_checked == 0
+    # Only Admin 0 was fetched; Admin 1 and Admin 2 were never downloaded.
+    assert same_source.calls == [0]
+    assert not (tmp_path / "data" / "bronze").exists()
+
+    # When round 11 appears, the pipeline downloads full history and writes the report.
+    new_source = FakeSource(_make_synthetic_admin2(range(1, 12)))
+    updated = pipeline.run_pipeline(
+        data_dir=tmp_path / "data",
+        outputs_dir=outputs,
+        mlflow_dir=mlflow_dir,
+        policy_path=POLICY,
+        source=new_source,
+        only_if_new_round=True,
+    )
+    assert updated.checked_only is False
+    assert updated.reports_checked == 1
+    assert set(new_source.calls) == {0, 1, 2}
+    assert (outputs / "reports" / "series-a" / "round-011.json").exists()

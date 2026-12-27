@@ -2,7 +2,7 @@
 
 An MLOps pipeline that watches IOM Displacement Tracking Matrix (DTM) figures on internally displaced people in Nigeria, flags unusual changes per state and LGA, and routes each alert to a human reviewer.
 
-**Status:** fetching, validation, storage, the baseline, model versions, round reports with human review, and the read-only web service with Docker and operations runbook work (stages 1 to 6 of 8). The baseline scores every change against the area's own past; the rule and its limits are in `docs/threshold-policy.md`. Model versions are kept in a local MLflow store, and their settings and scores (never model files) can be copied to Databricks. Scheduled checks and the v1.0 release are not built yet. The plan is in `MLflowproject.txt`; tool decisions and their sources are in `docs/tooling-decisions.md`.
+**Status:** fetching, validation, storage, the baseline, model versions, round reports with human review, the read-only web service with Docker and runbook, and automated checks with a static status page and push alerts are built (stages 1 to 7 of 8). The baseline scores every change against the area's own past; the rule and its limits are in `docs/threshold-policy.md`. Model versions are kept in a local MLflow store, and their settings and scores (never model files) can be copied to Databricks. Final v1.0 polish and release (stage 8) are not built yet. The plan is in `MLflowproject.txt`; tool decisions and their sources are in `docs/tooling-decisions.md`.
 
 ## Getting the data
 
@@ -48,6 +48,26 @@ docker compose up --build          # run the pipeline and start the web service 
 ```
 
 The service shows `/` (status page), `/health`, `/drift-status/<state>`, and `/pending`. It reads only `reports/`, `audit/events.jsonl`, `state/latest_round.json`, and `lineage.json`, never raw `data/` or `.env`. Without a `DTMAPI_SUBSCRIPTION_KEY`, `docker compose up` skips fetching and serves the published reports. For a non-technical operations guide, see `docs/runbook.md`.
+
+## Automation, status page, and alerts
+
+```
+uv run dtm-sentinel site --out-dir _site     # build static HTML/JSON status site
+uv run dtm-sentinel notify                   # send ntfy push alert if flags await review
+```
+
+Three GitHub Actions workflows live in `.github/workflows/`:
+
+- **`ci.yml`** runs on every push and pull request to `main`: lint, format check, strict type check, offline tests (no API key needed), static site build, and a read-only Docker container smoke test.
+- **`scheduled-check.yml`** checks for a new DTM round at each month's end (scheduled on days 28–31 at 06:00 UTC and exits early unless tomorrow is the 1st) or whenever triggered manually from the Actions tab. Raw data and temporary MLflow files stay in `/tmp` for the run only; only small public records (`state/latest_round.json`, `lineage.json`, `baseline.json`, `reports/`, `audit/events.jsonl`) are committed back when a new round appears.
+- **`pages.yml`** builds and deploys the static status page (`index.html`, `health.json`, `pending.json`, and per-state pages) to GitHub Pages whenever public records change or after a successful scheduled run.
+
+**One-time GitHub setup** (in repository **Settings**):
+- Add secret `DTMAPI_SUBSCRIPTION_KEY` to enable the scheduled live round check (without it, the workflow skips fetching cleanly).
+- Optionally add secret `NTFY_TOPIC` (your private `ntfy.sh` topic name) to receive push alerts when flags wait for review or when a scheduled check fails.
+- Under **Pages**, set **Source** to **GitHub Actions**.
+
+**60-day inactivity shutdown:** GitHub automatically disables scheduled workflows in public repositories after **60 days with no commits**. To prevent silent shutdown between irregular survey rounds, `scheduled-check.yml` includes a built-in keepalive step that pushes an empty commit if the last commit is older than 45 days. If the workflow is ever disabled anyway, open the **Actions** tab, select **Scheduled Round Check**, and click **Enable workflow**.
 
 ## Setup (development)
 
