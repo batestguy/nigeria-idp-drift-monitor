@@ -1,79 +1,136 @@
 # DTM Sentinel
 
-An MLOps pipeline that watches IOM Displacement Tracking Matrix (DTM) figures on internally displaced people in Nigeria, flags unusual changes per state and LGA, and routes each alert to a human reviewer.
+An MLOps pipeline that watches International Organization for Migration (IOM) Displacement Tracking Matrix (DTM) figures on internally displaced people in Nigeria, flags unusual round-to-round changes per state and local government area (LGA), and routes every alert to a human reviewer.
 
-**Status:** fetching, validation, storage, the baseline, model versions, round reports with human review, the read-only web service with Docker and runbook, and automated checks with a static status page and push alerts are built (stages 1 to 7 of 8). The baseline scores every change against the area's own past; the rule and its limits are in `docs/threshold-policy.md`. Model versions are kept in a local MLflow store, and their settings and scores (never model files) can be copied to Databricks. Final v1.0 polish and release (stage 8) are not built yet. The plan is in `MLflowproject.txt`; tool decisions and their sources are in `docs/tooling-decisions.md`.
+**Status:** All 8 stages are built and verified locally (ready for `v1.0.0`). Automated checks, month-end round detection, the static status page, and the container demo are all in place.
 
-## Getting the data
+**Scope fence**
+- **Not a forecasting model.** The deliverable is a monitored, auditable drift detector. The expected value used inside the alert rule is never published as a prediction.
+- **Not an API client.** The pipeline wraps the official `dtmapi` PyPI package (API v3) and does not reimplement it.
+- **Not streaming.** Nigerian DTM survey rounds arrive irregularly and months apart across two separate series, so the pipeline checks "does a new round exist?" rather than assuming a fixed weekly feed.
+- **Not a production SLA system.** It is a reference implementation with a documented operations handover.
+- **Not VBA.** No macros anywhere (the optional Excel export was skipped for v1.0).
 
-The DTM terms do not allow the raw figures to be republished, so this repository holds only fingerprints of them. Fetch your own copy with a free [DTM API key](https://dtm.iom.int/data-and-analysis/dtm-api) (copy `.env.example` to `.env` and put the key there):
+**License:** The code and documentation in this repository are released under the [MIT License](LICENSE). That license does **not** cover IOM DTM displacement data, which remains governed by IOM's terms (see [Limitations and attribution](#limitations-and-attribution)).
 
-```
-uv run dtm-sentinel ingest    # fetch, validate and store the survey rounds (data/bronze)
-uv run dvc repro              # build the cleaned tables (data/silver), scores (data/gold) and their records
-```
+## Architecture
 
-`ingest` does nothing when there is no new round. `dvc repro` does nothing when the data and code are unchanged. `lineage.json` records which rounds, retrieval times and commit are behind the current tables.
-
-Displacement data: International Organization for Migration (IOM), Displacement Tracking Matrix (DTM).
-
-## Model versions
-
-```
-uv run dtm-sentinel train                      # learn each area's usual wobble, register a candidate
-uv run dtm-sentinel train --until 2024-12-31   # the same, using only rounds up to a date
-uv run dtm-sentinel models                     # list versions
-uv run dtm-sentinel promote                    # put the candidate (or a given version) into production
-uv run dtm-sentinel rollback                   # put the previous production version back
-uv run mlflow server --backend-store-uri sqlite:///mlflow.db   # browse runs at http://127.0.0.1:5000
+```mermaid
+flowchart LR
+    A["1. Ingest (dtmapi + contract + gates)"] --> B["2. Store (bronze/silver Parquet + DVC)"]
+    B --> C["3. Baseline (DuckDB gold + A/B backtest)"]
+    C --> D["4. Train (MLflow versions + rollback)"]
+    D --> E["5. Drift and review (reports + audit log)"]
+    E --> F["6. Serve (FastAPI + Docker + runbook)"]
+    F --> G["7. Automate (GitHub Actions + Pages + ntfy)"]
+    G --> H["8. Publish (README + walkthrough + v1.0)"]
 ```
 
-Every version records its data hash, git commit, settings, scores, package versions and lockfile. `train` stops if the code is not committed or the data is out of date. Set `MLFLOW_DISABLE_TELEMETRY=true` before using the `mlflow` command directly. The store stays on your machine because model files hold per-area values derived from DTM data.
+| Stage | Module(s) | Key output / guide |
+|---|---|---|
+| 1. Ingest | `src/dtm_sentinel/source.py`, `contract.py`, `gates.py`, `rounds.py`, `ingest.py` | Validated rounds, `state/latest_round.json` |
+| 2. Store | `src/dtm_sentinel/bronze.py`, `silver.py`, `silver.sql`, `dvc.yaml` | Immutable bronze/silver Parquet, `lineage.json` |
+| 3. Baseline | `src/dtm_sentinel/baseline.py`, `gold.sql`, `policy.toml` | `baseline.json`, [docs/threshold-policy.md](docs/threshold-policy.md) |
+| 4. Train | `src/dtm_sentinel/change_score.py`, `train.py`, `mirror.py` | Local MLflow versions, `candidate`/`production` aliases, Databricks metadata mirror |
+| 5. Drift & review | `src/dtm_sentinel/drift.py`, `audit.py` | `reports/`, `audit/events.jsonl`, [docs/review-guide.md](docs/review-guide.md) |
+| 6. Serve | `src/dtm_sentinel/serve.py`, `pipeline.py`, `Dockerfile`, `docker-compose.yml` | Read-only API, Docker demo, [docs/runbook.md](docs/runbook.md) |
+| 7. Automate | `src/dtm_sentinel/site.py`, `notify.py`, `.github/workflows/*.yml` | CI, month-end check, GitHub Pages status site, `ntfy` alerts |
+| 8. Publish | `README.md`, `docs/walkthrough.md`, `LICENSE`, `render.yaml` | Release documentation, walkthrough, optional Render blueprint |
 
-## Round reports and review
+## Quickstart (under 30 minutes)
+
+### Option 1: One-command Docker demo
+
+Requires [Docker](https://docs.docker.com/).
 
 ```
-uv run dtm-sentinel drift      # check each series' newest round: reports in reports/, flags in audit/events.jsonl
-uv run dtm-sentinel pending    # list flags waiting for a decision
+docker compose up --build
+```
+
+- **No API key:** skips fetching and serves the published reports and 13 waiting flags at `http://127.0.0.1:8000` (`/` status page, `/health`, `/drift-status/<state>`, `/pending`).
+- **With an API key:** copy `.env.example` to `.env`, set `DTMAPI_SUBSCRIPTION_KEY` (free key from the [DTM API portal](https://dtm.iom.int/data-and-analysis/dtm-api)), and run the same command. The container fetches data, cleans and scores it, bootstraps a model if its volume is empty, checks the latest rounds, and starts the read-only web service in isolated Docker volumes.
+
+Stop and clean up with `docker compose down -v`.
+
+### Option 2: Local development with `uv`
+
+Requires [uv](https://docs.astral.sh/uv/) (installs Python 3.12 and the locked dependencies).
+
+```
+uv sync                               # create .venv with locked packages
+uv run pytest                         # run all 101 offline tests (no API key needed)
+uv run dtm-sentinel serve             # read-only web service at http://127.0.0.1:8000
+uv run dtm-sentinel site --out-dir _site   # build offline static HTML/JSON status site
+```
+
+Full pipeline commands (with a DTM API key in `.env`):
+
+```
+uv run dtm-sentinel ingest                                 # fetch, validate, store new rounds
+uv run dvc repro                                           # rebuild silver, gold, lineage.json, baseline.json
+uv run dtm-sentinel train [--until YYYY-MM-DD]             # train and register candidate model
+uv run dtm-sentinel models                                 # list versions and aliases
+uv run dtm-sentinel promote [VERSION]                      # promote candidate (or version) to production
+uv run dtm-sentinel rollback                               # restore previous production version
+uv run dtm-sentinel drift                                  # check newest rounds, write reports, open flags
+uv run dtm-sentinel pending                                # list flags waiting for review
 uv run dtm-sentinel review FLAG_ID --confirm --reviewer ID --reason "why"   # or --dismiss / --note
 ```
 
-A flag means a figure moved far more than usual for that area. It is a question for a person, not a finding. Decisions are added to the logbook and never overwritten. How to read a report and decide a flag: `docs/review-guide.md`. The first reports (North-East round 52, North-Central/North-West round 19) are in `reports/`.
+Browse the local MLflow store with `MLFLOW_DISABLE_TELEMETRY=true` and `uv run mlflow server --backend-store-uri sqlite:///mlflow.db` at `http://127.0.0.1:5000`.
 
-## Web service and Docker
+## Walkthrough
 
-```
-uv run dtm-sentinel serve          # read-only status page and JSON API at http://127.0.0.1:8000
-docker compose up --build          # run the pipeline and start the web service in isolated volumes
-```
+Model version 4 (trained on data up to `2026-02-27`) checked Lake Chad Basin Crisis round 52 (`2026-03-31`, 113 areas scored, 7 flagged) and North Central and North West round 19 (`2026-02-28`, 206 areas reported, 193 scored, 6 flagged, 1 went quiet, 8 main-cause changes). All 13 flags are open in [audit/events.jsonl](audit/events.jsonl).
 
-The service shows `/` (status page), `/health`, `/drift-status/<state>`, and `/pending`. It reads only `reports/`, `audit/events.jsonl`, `state/latest_round.json`, and `lineage.json`, never raw `data/` or `.env`. Without a `DTMAPI_SUBSCRIPTION_KEY`, `docker compose up` skips fetching and serves the published reports. For a non-technical operations guide, see `docs/runbook.md`.
+- Step-by-step real run, perturbation walkthrough, and rollback demo: [docs/walkthrough.md](docs/walkthrough.md)
+- How to read a report and decide a flag: [docs/review-guide.md](docs/review-guide.md)
+- Non-technical operations handover guide: [docs/runbook.md](docs/runbook.md)
+- Latest published reports: [North-East round 52](reports/lake-chad-basin-crisis/round-052.md) · [North-Central/North-West round 19](reports/north-central-and-north-west/round-019.md)
+
+## Design decisions and trade-offs
+
+Full dated record: [docs/decision-log.md](docs/decision-log.md) and [docs/tooling-decisions.md](docs/tooling-decisions.md).
+
+- **Why PySpark and Delta Lake were documented but not adopted:** Nigeria-only DTM volume is small — 769 national, 2,174 state, and 17,317 local raw rows in the 2026-12-19 pull, producing 9,634 silver rows in `lineage.json`. DuckDB on Parquet gives open columnar storage, reproducible SQL, and fast local builds on a $0/month stack without cluster overhead.
+- **Per-unit change score chosen by backtest:** Each area is scored against its own last 8 round-to-round changes (flag rule in `policy.toml`: more than 2.5 times usual wobble, minimum wobble 0.05, and at least 500 people; [docs/threshold-policy.md](docs/threshold-policy.md)). Method A (last round's value) beat Method B (trend per day) on median log error in all four series/level groups (`baseline.json`: 0.0227 vs 0.0314, 0.0212 vs 0.0423, 0.0841 vs 0.1114, 0.0868 vs 0.1443). `evidently==0.7.23` was dropped because it fails to import on pandas 3.
+- **Data quirks handled explicitly:** BA (baseline assessment) and SA (site assessment) are two measurements of the same people and are never summed. North-Central/North-West round 9 Admin 2 figures are excluded from the baseline after checking IOM's published reports (`docs/decision-log.md`, 2026-12-19). Admin codes changed in 2026 (`NGA008` → `NG008`) and are normalized in silver.
+- **Privacy and $0/month hosting:** Raw bronze/silver data stays private (drive D DVC remote locally; `/tmp` only during cloud runs, wiped when the job exits). Model files stay local; only settings, scores, and tags are mirrored to Databricks Free Edition. The primary always-on public view is a static GitHub Pages site (`pages.yml`), never sleeping; an optional read-only [render.yaml](render.yaml) blueprint serves the FastAPI app from committed public records without storing state on disk.
+- **Append-only audit trail:** Review decisions (`PENDING_REVIEW` → `CONFIRMED` | `DISMISSED`) and follow-up `--note` events are appended to `audit/events.jsonl` and committed to git history. Both the web service and static site read live decisions straight from the logbook.
+
+## Reuse in another country
+
+To point DTM Sentinel at a different country covered by DTM API v3:
+
+1. **`src/dtm_sentinel/source.py`:** change `DtMSource(country="Nigeria")` to the target country name (confirm spelling via `DTMApi().get_all_countries()`).
+2. **`src/dtm_sentinel/gates.py`:** clear the Nigeria-specific known round gaps and state/LGA quirks, then run an initial `dtm-sentinel ingest --full` and review any new gate errors before deciding whether they are genuine data quirks.
+3. **`src/dtm_sentinel/silver.sql` and `src/dtm_sentinel/gold.sql`:** verify whether the country publishes both BA and SA rows (adjust the counting rule if needed) and remove the Nigeria-specific North-Central/North-West round 9 Admin 2 exclusion.
+4. **`policy.toml`:** re-run `uv run dvc repro`, inspect `baseline.json` (confirm whether last value still beats trend), and calibrate `window`, `wobbles`, `min_wobble`, and `min_people` to your reviewers' capacity.
+5. **`src/dtm_sentinel/serve.py`:** replace `NIGERIAN_STATES` and `STATE_ALIASES` with the target country's Admin 1 names.
 
 ## Automation, status page, and alerts
 
-```
-uv run dtm-sentinel site --out-dir _site     # build static HTML/JSON status site
-uv run dtm-sentinel notify                   # send ntfy push alert if flags await review
-```
-
 Three GitHub Actions workflows live in `.github/workflows/`:
 
-- **`ci.yml`** runs on every push and pull request to `main`: lint, format check, strict type check, offline tests (no API key needed), static site build, and a read-only Docker container smoke test.
-- **`scheduled-check.yml`** checks for a new DTM round at each month's end (scheduled on days 28–31 at 06:00 UTC and exits early unless tomorrow is the 1st) or whenever triggered manually from the Actions tab. Raw data and temporary MLflow files stay in `/tmp` for the run only; only small public records (`state/latest_round.json`, `lineage.json`, `baseline.json`, `reports/`, `audit/events.jsonl`) are committed back when a new round appears.
-- **`pages.yml`** builds and deploys the static status page (`index.html`, `health.json`, `pending.json`, and per-state pages) to GitHub Pages whenever public records change or after a successful scheduled run.
+- **`ci.yml`** runs on every push and pull request to `main`: lint, format check, strict type check, all 101 offline tests, static site build, and a read-only Docker container smoke test.
+- **`scheduled-check.yml`** checks for a new DTM round at each month's end (days 28–31 at 06:00 UTC, exiting early unless tomorrow is the 1st) or via manual trigger. Raw data stays in `/tmp`; only small public records are committed back when a new round appears.
+- **`pages.yml`** deploys the static HTML/JSON status site to GitHub Pages whenever public records change or after a successful scheduled run.
 
-**One-time GitHub setup** (in repository **Settings**):
-- Add secret `DTMAPI_SUBSCRIPTION_KEY` to enable the scheduled live round check (without it, the workflow skips fetching cleanly).
-- Optionally add secret `NTFY_TOPIC` (your private `ntfy.sh` topic name) to receive push alerts when flags wait for review or when a scheduled check fails.
-- Under **Pages**, set **Source** to **GitHub Actions**.
+One-time GitHub repository setup (**Settings**):
 
-**60-day inactivity shutdown:** GitHub automatically disables scheduled workflows in public repositories after **60 days with no commits**. To prevent silent shutdown between irregular survey rounds, `scheduled-check.yml` includes a built-in keepalive step that pushes an empty commit if the last commit is older than 45 days. If the workflow is ever disabled anyway, open the **Actions** tab, select **Scheduled Round Check**, and click **Enable workflow**.
+| Setting | Value | Purpose |
+|---|---|---|
+| Secret `DTMAPI_SUBSCRIPTION_KEY` | Your free DTM API key | Enables live month-end checks (skips cleanly if unset) |
+| Secret `NTFY_TOPIC` (optional) | Private `ntfy.sh` topic name | Sends push alerts for pending reviews and run failures |
+| **Pages → Source** | **GitHub Actions** | Publishes the static status site |
 
-## Setup (development)
+## Limitations and attribution
 
-Requires [uv](https://docs.astral.sh/uv/).
+- **No ground-truth event list:** Thresholds are calibrated on historical variation and reviewer workload (about 5.6 alerts/round in North-East and 8.1 in North-Central/North-West over the last 8 rounds in `baseline.json`), not on proven detection accuracy.
+- **Not a forecast, not official IOM figures:** Flags highlight unusual round-to-round movements for human inspection; site-coverage changes can move figures as much as population movement.
+- **Slow drift and quiet areas:** Gradual multi-round shifts may stay below round-to-round thresholds; areas that stop reporting are listed under **Went quiet** rather than flagged.
+- **Unauthenticated reviewer ID:** The CLI records whatever reviewer ID is supplied; git history is the tamper-evidence layer.
+- **GitHub 60-day inactivity shutdown:** GitHub automatically disables scheduled workflows in public repositories after 60 days without commits. `scheduled-check.yml` includes a built-in keepalive step that pushes an empty commit if the latest commit is older than 45 days. If the workflow is ever disabled anyway, open the **Actions** tab, select **Scheduled Round Check**, and click **Enable workflow**.
+- **Raw data availability:** Raw DTM figures are not republished here; fetch your own copy with a free DTM API key.
 
-```
-uv sync          # creates .venv with Python 3.12 and the locked packages
-uv run pytest    # runs the tests (no API key needed)
-```
+Displacement data: International Organization for Migration (IOM), Displacement Tracking Matrix (DTM), <https://dtm.iom.int>. Data accessed through the DTM API.

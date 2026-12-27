@@ -2,6 +2,16 @@
 
 Short, dated record of project decisions that are not tool choices. Tool choices and their sources are in `docs/tooling-decisions.md`. Newest first.
 
+## 2026-12-27: stage 8 publication polish, walkthrough, license, and Render blueprint
+
+**What was added.**
+- **`LICENSE` (MIT):** Covers code and documentation only, explicitly excluding IOM DTM displacement data.
+- **`docs/walkthrough.md`:** Documents the published round 52 / round 19 check (13 flags waiting for review), the offline perturbation walkthrough (`tests/test_drift.py`, `test_serve.py`, `test_site.py`, `test_pipeline.py`), and the promote/rollback commands.
+- **`README.md`:** Rewritten in the final Stage 8 order (what it does → architecture → quickstart → walkthrough → design decisions and trade-offs → reuse in another country → automation → limitations and attribution), with every metric traced to `lineage.json`, `baseline.json`, `reports/`, `audit/events.jsonl`, or `docs/decision-log.md`.
+- **`render.yaml`:** Optional read-only Render blueprint (free Docker web service reading only committed public records; stores nothing on Render's ephemeral disk). The primary always-on view remains GitHub Pages.
+
+**Still optional for the owner after v1.0.0.** Recording a 3-minute recruiter walkthrough video, archiving a Zenodo DOI, deploying the optional Render blueprint, and reviewing the 13 open flags.
+
 ## 2026-12-27: stage 7 automation, static status page, and notifications
 
 **Design decisions.**

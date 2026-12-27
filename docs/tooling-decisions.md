@@ -136,7 +136,7 @@ Re-check these live before the stage that depends on them:
 
 - [x] **DTM / IOM terms of use**: checked live 2026-12-19 and 2026-12-20 (`docs/decision-log.md`); raw data stays private.
 - [x] **DagsHub free plan**: read 2026-12-19, see the update under decision 3. Registration closed 2026-12-20; replaced by Databricks Free Edition for hosted runs.
-- [ ] **Render free tier**: sleep time, monthly instance hours (reported 750), filesystem, Postgres expiry. Only matters for the late read-only deploy.
+- [x] **Render free tier**: checked 2026-12-27 (`render.com/docs/free`): spins down after 15 minutes idle (~1 minute cold start), 750 free instance hours/month per workspace, ephemeral filesystem wiped on restart/spin-down (no persistent disk on free tier). Used only for the optional read-only deploy (`render.yaml`).
 - [x] **GitHub 60-day rule**: confirmed 2026-12-27 on `docs.github.com` (public repos disable scheduled workflows after 60 days without commits; code pushes reset the timer; forks start disabled). Using a built-in 45-day keepalive step instead of a third-party Action.
 - [x] **Current versions** of `dtmapi`, `evidently`, `mlflow`: checked 2026-12-17/19/20 (`dtmapi==0.2.1`, `mlflow==3.18.2`; `evidently` dropped due to pandas 3 incompatibility).
 - [x] **ntfy** free-tier limits: checked 2026-12-27 (`docs.ntfy.sh`): 4,096 bytes per message, 60-request burst (refill 1 per 5s), 250 messages/day per visitor on the free hosted tier.

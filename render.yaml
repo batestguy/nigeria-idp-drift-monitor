@@ -1,0 +1,18 @@
+# Optional read-only Render blueprint for DTM Sentinel.
+# The service reads only committed public records (reports/, audit/events.jsonl,
+# state/latest_round.json, lineage.json) and writes nothing to Render's ephemeral disk.
+# Free web services sleep after 15 minutes of inactivity; the primary always-on view
+# is the static GitHub Pages site built by .github/workflows/pages.yml.
+
+services:
+  - type: web
+    name: dtm-sentinel
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: MLFLOW_DISABLE_TELEMETRY
+        value: "true"
