@@ -1,0 +1,48 @@
+services:
+  pipeline:
+    image: dtm-sentinel:local
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    command:
+      [
+        "dtm-sentinel",
+        "pipeline",
+        "--data-dir",
+        "/app/data",
+        "--outputs-dir",
+        "/app/outputs",
+        "--seed-dir",
+        "/app",
+        "--mlflow-dir",
+        "/app/mlflow_store",
+        "--policy",
+        "/app/policy.toml",
+      ]
+    volumes:
+      - dtm_data:/app/data
+      - dtm_mlflow:/app/mlflow_store
+      - dtm_outputs:/app/outputs
+    restart: "no"
+
+  api:
+    image: dtm-sentinel:local
+    build: .
+    depends_on:
+      pipeline:
+        condition: service_completed_successfully
+    environment:
+      DTM_REPORTS_DIR: /app/outputs/reports
+      DTM_AUDIT_LOG: /app/outputs/audit/events.jsonl
+      DTM_STATE_PATH: /app/outputs/state/latest_round.json
+      DTM_LINEAGE_PATH: /app/outputs/lineage.json
+    ports:
+      - "8000:8000"
+    volumes:
+      - dtm_outputs:/app/outputs:ro
+
+volumes:
+  dtm_data:
+  dtm_mlflow:
+  dtm_outputs:

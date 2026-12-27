@@ -68,6 +68,21 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("--reason", required=True, help="why, in a sentence")
     cmd.add_argument("--no-commit", action="store_true", help="write the event but do not commit")
     cmd.add_argument("--log", type=Path, default=Path("audit/events.jsonl"))
+    cmd = commands.add_parser("serve", help="serve read-only drift status and pending reviews")
+    cmd.add_argument("--host", default="127.0.0.1")
+    cmd.add_argument("--port", type=int, default=8000)
+    cmd.add_argument("--reports-dir", type=Path, default=Path("reports"))
+    cmd.add_argument("--log", type=Path, default=Path("audit/events.jsonl"))
+    cmd.add_argument("--state", type=Path, default=Path("state/latest_round.json"))
+    cmd.add_argument("--lineage", type=Path, default=Path("lineage.json"))
+    cmd = commands.add_parser(
+        "pipeline", help="run ingest, silver, baseline, model bootstrap if needed, and drift"
+    )
+    cmd.add_argument("--data-dir", type=Path, default=Path("data"))
+    cmd.add_argument("--outputs-dir", type=Path, default=Path("."))
+    cmd.add_argument("--seed-dir", type=Path, default=None)
+    cmd.add_argument("--mlflow-dir", type=Path, default=Path("."))
+    cmd.add_argument("--policy", type=Path, default=Path("policy.toml"))
     args = parser.parse_args(argv)
     run = {
         "ingest": _ingest,
@@ -81,6 +96,8 @@ def main(argv: list[str] | None = None) -> int:
         "drift": _drift,
         "pending": _pending,
         "review": _review,
+        "serve": _serve,
+        "pipeline": _pipeline,
     }
     return run[args.command](args)
 
@@ -231,4 +248,47 @@ def _ingest(args: argparse.Namespace) -> int:
     for issue in result.warnings:
         print(f"WARNING [{issue.gate}] {issue.detail}")
     print(f"Files saved to {args.data_dir}: {result.files_saved}")
+    return EXIT_OK
+
+
+def _serve(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    from dtm_sentinel import serve
+
+    app = serve.create_app(
+        reports_dir=args.reports_dir,
+        log_path=args.log,
+        state_path=args.state,
+        lineage_path=args.lineage,
+    )
+    uvicorn.run(app, host=args.host, port=args.port)
+    return EXIT_OK
+
+
+def _pipeline(args: argparse.Namespace) -> int:
+    from dtm_sentinel import audit, drift, pipeline, train
+
+    try:
+        pipeline.run_pipeline(
+            data_dir=args.data_dir,
+            outputs_dir=args.outputs_dir,
+            seed_dir=args.seed_dir,
+            mlflow_dir=args.mlflow_dir,
+            policy_path=args.policy,
+        )
+    except (
+        ContractError,
+        GateError,
+        SilverError,
+        baseline.BaselineError,
+        drift.DriftError,
+        train.ModelError,
+        audit.AuditError,
+    ) as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return EXIT_INVALID_DATA
+    except SourceError as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return EXIT_SOURCE_FAILED
     return EXIT_OK

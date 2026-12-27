@@ -2,7 +2,7 @@
 
 An MLOps pipeline that watches IOM Displacement Tracking Matrix (DTM) figures on internally displaced people in Nigeria, flags unusual changes per state and LGA, and routes each alert to a human reviewer.
 
-**Status:** fetching, validation, storage, the baseline, model versions, and round reports with human review work (stages 1 to 5 of 8). The baseline scores every change against the area's own past; the rule and its limits are in `docs/threshold-policy.md`. Model versions are kept in a local MLflow store, and their settings and scores (never model files) can be copied to Databricks. The web service, scheduled checks and the v1.0 release are not built yet. The plan is in `MLflowproject.txt`; tool decisions and their sources are in `docs/tooling-decisions.md`.
+**Status:** fetching, validation, storage, the baseline, model versions, round reports with human review, and the read-only web service with Docker and operations runbook work (stages 1 to 6 of 8). The baseline scores every change against the area's own past; the rule and its limits are in `docs/threshold-policy.md`. Model versions are kept in a local MLflow store, and their settings and scores (never model files) can be copied to Databricks. Scheduled checks and the v1.0 release are not built yet. The plan is in `MLflowproject.txt`; tool decisions and their sources are in `docs/tooling-decisions.md`.
 
 ## Getting the data
 
@@ -39,6 +39,15 @@ uv run dtm-sentinel review FLAG_ID --confirm --reviewer ID --reason "why"   # or
 ```
 
 A flag means a figure moved far more than usual for that area. It is a question for a person, not a finding. Decisions are added to the logbook and never overwritten. How to read a report and decide a flag: `docs/review-guide.md`. The first reports (North-East round 52, North-Central/North-West round 19) are in `reports/`.
+
+## Web service and Docker
+
+```
+uv run dtm-sentinel serve          # read-only status page and JSON API at http://127.0.0.1:8000
+docker compose up --build          # run the pipeline and start the web service in isolated volumes
+```
+
+The service shows `/` (status page), `/health`, `/drift-status/<state>`, and `/pending`. It reads only `reports/`, `audit/events.jsonl`, `state/latest_round.json`, and `lineage.json`, never raw `data/` or `.env`. Without a `DTMAPI_SUBSCRIPTION_KEY`, `docker compose up` skips fetching and serves the published reports. For a non-technical operations guide, see `docs/runbook.md`.
 
 ## Setup (development)
 

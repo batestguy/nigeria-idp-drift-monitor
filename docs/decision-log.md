@@ -2,6 +2,17 @@
 
 Short, dated record of project decisions that are not tool choices. Tool choices and their sources are in `docs/tooling-decisions.md`. Newest first.
 
+## 2026-12-27: stage 6 serving, container setup, and runbook
+
+**Owner's choices.** Start stage 6 while leaving the 13 open flags unreviewed so the waiting-for-review view shows real items. Skip the optional `openpyxl` Excel export for now.
+
+**Design decisions.**
+- **Read-only web service (`serve.py`).** FastAPI exposes `/`, `/health`, `/drift-status/{state}`, and `/pending`. It reads only `reports/`, `audit/events.jsonl`, `state/latest_round.json`, and `lineage.json` on each request, never raw `data/`, `mlflow.db`, or `.env`, and never writes to disk. Review decisions always come live from `audit/events.jsonl` because the cached `"review"` field inside `round-NNN.json` goes stale as soon as a reviewer appends a decision.
+- **Self-contained accessible status page.** `GET /` serves semantic HTML5 with inline CSS (no external CDN links), WCAG 2.2 AA structure (skip link, landmarks, table captions and headers, high-contrast colors, visible focus outlines, text status labels), and escapes every dynamic value.
+- **Isolated Docker Compose setup.** The `pipeline` service runs `dtm-sentinel pipeline` (`ingest -> silver -> baseline -> bootstrap model if needed -> drift`) into named Docker volumes (`dtm_data`, `dtm_mlflow`, `dtm_outputs`), never bind-mounting the repo tree or Windows `mlflow.db` (whose `file:///D:/...` artifact URIs do not work inside Linux). Without `DTMAPI_SUBSCRIPTION_KEY`, `pipeline` seeds the committed public outputs into `dtm_outputs` and exits 0 so the demo still works with no key. The `api` service has no `.env`, no access to raw data or MLflow, and mounts `dtm_outputs` read-only.
+- **Container bootstrap training.** Because a container has no `.git` checkout or DVC remote, `pipeline.py` calls `train.train` directly with container metadata (`source = pipeline-bootstrap`, `dtmapi_version`, `python_version`) when the container's MLflow store has no production model yet, using a cutoff one day before the earliest series' newest round so the bootstrap check still flags new rounds.
+- **One-page runbook (`docs/runbook.md`).** Written for a non-technical operations officer, with escalation placeholders, plain-language troubleshooting, and Docker instructions.
+
 ## 2026-12-20: publish stage 5 output now, not on 2027-01-05
 
 **Owner's decision.** The first reports and the review logbook are pushed to the public repo on 2026-12-20, two weeks before the date given to IOM, because of time. If IOM objects, the `reports/` and `audit/` folders are removed in a new commit. Removing them does not erase them from git history, which anyone who cloned or forked the repo keeps; rewriting history was not planned. Raw bronze/silver data stays private (unchanged).
