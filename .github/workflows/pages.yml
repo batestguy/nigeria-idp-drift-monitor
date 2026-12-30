@@ -9,6 +9,10 @@ on:
       - "state/**"
       - "lineage.json"
       - "src/dtm_sentinel/site.py"
+      - "src/dtm_sentinel/dashboard.css"
+      - "src/dtm_sentinel/filters.js"
+      - "src/dtm_sentinel/nigeria.json"
+      - "src/dtm_sentinel/images/**"
       - "src/dtm_sentinel/serve.py"
       - ".github/workflows/pages.yml"
   workflow_run:

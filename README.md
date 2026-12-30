@@ -134,3 +134,12 @@ One-time GitHub repository setup (**Settings**):
 - **Raw data availability:** Raw DTM figures are not republished here; fetch your own copy with a free DTM API key.
 
 Displacement data: International Organization for Migration (IOM), Displacement Tracking Matrix (DTM), <https://dtm.iom.int>. Data accessed through the DTM API.
+
+
+### Dashboard imagery and boundaries
+
+The photographs are historical context. Their licenses are separate from the code license.
+
+- [IDP Camp Maiduguri Borno State Nigeria](https://commons.wikimedia.org/wiki/File:IDP_Camp_Maiduguri_Borno_State_Nigeria.jpg) by Ifeatu Nnaobi (2018), via Wikimedia Commons. The photograph and its cropped, tinted presentation are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- [Civilian Joint Force members patrol in Maiduguri](https://commons.wikimedia.org/wiki/File:Civilian_Joint_Force_members_patrol_in_Maiduguri.jpg) by C. Oduah, Voice of America (2016), via Wikimedia Commons. Public domain in the United States. Displayed cropped and faded.
+- [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) public-domain Admin 1 boundaries at 1:10m, simplified for display. Map shading represents pending review counts. It does not measure security risk.

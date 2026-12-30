@@ -16,10 +16,10 @@ from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as installed_version
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from dtm_sentinel import audit, drift
 
@@ -355,300 +355,6 @@ def _fmt_score(value: Any) -> str:
     return _esc(value)
 
 
-def _render_html(snapshot: Snapshot, records: dict[str, dict[str, Any]]) -> str:
-    pending = _pending_items(records)
-    states = _active_states(snapshot, records)
-    credit = _credit_line(snapshot.reports)
-
-    round_rows = []
-    for report in snapshot.reports:
-        d = report.data
-        areas = d.get("areas", {})
-        round_rows.append(
-            "<tr>"
-            f"<td>{_esc(d.get('operation', report.series))}</td>"
-            f"<td>{_esc(d.get('round'))}</td>"
-            f"<td>{_esc(d.get('reporting_date'))}</td>"
-            f"<td>{_esc(d.get('model_version'))}</td>"
-            f'<td class="num">{_esc(areas.get("flagged", len(d.get("flagged", []))))}</td>'
-            f'<td class="num">{_esc(len(d.get("went_quiet", [])))}</td>'
-            f'<td class="num">{_esc(len(d.get("cause_changed", [])))}</td>'
-            "</tr>"
-        )
-    rounds_html = (
-        '<div class="table-wrap" tabindex="0">'
-        "<table>"
-        "<caption>Latest survey round checked per series</caption>"
-        "<thead><tr>"
-        '<th scope="col">Series</th>'
-        '<th scope="col">Round</th>'
-        '<th scope="col">Reporting date</th>'
-        '<th scope="col">Model version</th>'
-        '<th scope="col" class="num">Flagged</th>'
-        '<th scope="col" class="num">Went quiet</th>'
-        '<th scope="col" class="num">Cause changed</th>'
-        "</tr></thead>"
-        f"<tbody>{''.join(round_rows)}</tbody>"
-        "</table></div>"
-        if round_rows
-        else "<p>No round reports are available yet.</p>"
-    )
-
-    pending_rows = []
-    for item in pending:
-        state_url = f"/drift-status/{quote(str(item['state']), safe='')}"
-        pending_rows.append(
-            "<tr>"
-            f'<td><a href="{_esc(state_url)}">{_esc(item["area"])}</a></td>'
-            f"<td>{_esc(item['reporting_date'])}</td>"
-            f'<td class="num">{_fmt_int(item["prev_idps"])}</td>'
-            f'<td class="num">{_fmt_int(item["idps"])}</td>'
-            f'<td class="num">{_fmt_signed_int(item["change"])}</td>'
-            f'<td class="num">{_fmt_score(item["score"])}</td>'
-            '<td><span class="badge">PENDING_REVIEW</span></td>'
-            f"<td><code>{_esc(item['alert_id'])}</code></td>"
-            "</tr>"
-        )
-    pending_html = (
-        '<div class="table-wrap" tabindex="0">'
-        "<table>"
-        f"<caption>{len(pending)} flag(s) waiting for human review</caption>"
-        "<thead><tr>"
-        '<th scope="col">Area</th>'
-        '<th scope="col">Reporting date</th>'
-        '<th scope="col" class="num">Previous</th>'
-        '<th scope="col" class="num">Latest</th>'
-        '<th scope="col" class="num">Change</th>'
-        '<th scope="col" class="num">Score</th>'
-        '<th scope="col">Status</th>'
-        '<th scope="col">Flag ID</th>'
-        "</tr></thead>"
-        f"<tbody>{''.join(pending_rows)}</tbody>"
-        "</table></div>"
-        if pending_rows
-        else "<p>No flags are currently waiting for review.</p>"
-    )
-
-    if states:
-        state_links = "".join(
-            f'<li><a href="/drift-status/{_esc(quote(name, safe=""))}">{_esc(name)}</a></li>'
-            for name in states
-        )
-        states_html = f'<ul class="state-links">{state_links}</ul>'
-    else:
-        states_html = "<p>No state entries appear in the current reports or audit log.</p>"
-
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DTM Sentinel — Displacement Drift Status</title>
-  <style>
-    :root {{
-      color-scheme: light;
-      --ink: #111827;
-      --muted: #374151;
-      --surface: #ffffff;
-      --tint: #f8fafc;
-      --border: #cbd5e1;
-      --accent: #0b57d0;
-      --badge-bg: #fef3c7;
-      --badge-ink: #78350f;
-      --badge-border: #b45309;
-    }}
-    * {{ box-sizing: border-box; }}
-    body {{
-      margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      line-height: 1.5;
-      color: var(--ink);
-      background: var(--tint);
-    }}
-    .skip-link {{
-      position: absolute;
-      left: -9999px;
-      top: 0;
-      padding: 0.75rem 1rem;
-      background: var(--accent);
-      color: #ffffff;
-      font-weight: 600;
-      text-decoration: none;
-      z-index: 100;
-    }}
-    .skip-link:focus {{ left: 0.5rem; top: 0.5rem; }}
-    a {{ color: var(--accent); text-underline-offset: 0.15em; }}
-    a:focus-visible, .table-wrap:focus-visible {{
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
-    }}
-    header, main, footer {{
-      max-width: 72rem;
-      margin: 0 auto;
-      padding: 1rem 1.25rem;
-    }}
-    header {{
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-    }}
-    h1 {{ margin: 0 0 0.25rem; font-size: 1.75rem; }}
-    h2 {{ margin: 2rem 0 0.75rem; font-size: 1.25rem; }}
-    .subtitle {{ margin: 0 0 0.75rem; color: var(--muted); }}
-    nav ul {{
-      list-style: none;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 1rem;
-      margin: 0;
-      padding: 0;
-    }}
-    main {{
-      background: var(--surface);
-      border-left: 1px solid var(--border);
-      border-right: 1px solid var(--border);
-    }}
-    .summary-strip {{
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-      gap: 1rem;
-      margin: 0.5rem 0 1rem;
-    }}
-    .card {{
-      border: 1px solid var(--border);
-      border-radius: 0.375rem;
-      padding: 0.85rem 1rem;
-      background: var(--tint);
-    }}
-    .card-label {{ display: block; font-size: 0.875rem; color: var(--muted); }}
-    .card-value {{ display: block; font-size: 1.5rem; font-weight: 700; margin-top: 0.2rem; }}
-    .table-wrap {{ overflow-x: auto; }}
-    table {{
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.9375rem;
-    }}
-    caption {{
-      text-align: left;
-      font-weight: 600;
-      margin-bottom: 0.5rem;
-      color: var(--ink);
-    }}
-    th, td {{
-      padding: 0.6rem 0.75rem;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-      vertical-align: top;
-    }}
-    thead th {{
-      background: var(--tint);
-      border-top: 2px solid var(--ink);
-      border-bottom: 2px solid var(--ink);
-      white-space: nowrap;
-    }}
-    .num {{ text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }}
-    .badge {{
-      display: inline-block;
-      padding: 0.15rem 0.5rem;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--badge-ink);
-      background: var(--badge-bg);
-      border: 1px solid var(--badge-border);
-      border-radius: 0.25rem;
-      white-space: nowrap;
-    }}
-    .state-links {{
-      list-style: none;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem 1rem;
-      padding: 0;
-      margin: 0;
-    }}
-    .notice {{
-      border-left: 4px solid var(--ink);
-      background: var(--tint);
-      padding: 0.75rem 1rem;
-    }}
-    code {{ font-size: 0.85em; }}
-    footer {{
-      color: var(--muted);
-      font-size: 0.875rem;
-      border-top: 1px solid var(--border);
-      background: var(--surface);
-    }}
-  </style>
-</head>
-<body>
-  <a class="skip-link" href="#main">Skip to main content</a>
-  <header>
-    <h1>DTM Sentinel — Displacement Drift Status</h1>
-    <p class="subtitle">
-      Read-only status view of unusual changes in IOM DTM displacement figures for Nigeria.
-    </p>
-    <nav aria-label="Service links">
-      <ul>
-        <li><a href="/health">Health check (JSON)</a></li>
-        <li><a href="/pending">Pending reviews (JSON)</a></li>
-        <li><a href="/docs">API reference</a></li>
-      </ul>
-    </nav>
-  </header>
-  <main id="main">
-    <section aria-labelledby="summary-heading">
-      <h2 id="summary-heading">Summary</h2>
-      <div class="summary-strip">
-        <div class="card">
-          <span class="card-label">Series reported</span>
-          <span class="card-value">{len(snapshot.reports)}</span>
-        </div>
-        <div class="card">
-          <span class="card-label">Flags waiting for review</span>
-          <span class="card-value">{len(pending)}</span>
-        </div>
-        <div class="card">
-          <span class="card-label">States with entries</span>
-          <span class="card-value">{len(states)}</span>
-        </div>
-      </div>
-    </section>
-
-    <section aria-labelledby="rounds-heading">
-      <h2 id="rounds-heading">Latest rounds checked</h2>
-      {rounds_html}
-    </section>
-
-    <section aria-labelledby="pending-heading">
-      <h2 id="pending-heading">Flags waiting for review</h2>
-      <p>
-        Decisions are recorded through the command line (<code>dtm-sentinel review</code>) and
-        appended to the audit logbook. This page updates on refresh.
-      </p>
-      {pending_html}
-    </section>
-
-    <section aria-labelledby="states-heading">
-      <h2 id="states-heading">Check status by state</h2>
-      <p>
-        Open a state link for its JSON status, or query <code>/drift-status/&lt;state&gt;</code>
-        for any Nigerian state.
-      </p>
-      {states_html}
-    </section>
-
-    <section aria-labelledby="limits-heading">
-      <h2 id="limits-heading">What this page does not claim</h2>
-      <p class="notice">{_esc(DISCLAIMER)}</p>
-    </section>
-  </main>
-  <footer>
-    <p>{_esc(credit)}</p>
-  </footer>
-</body>
-</html>
-"""
-
-
 def create_app(
     reports_dir: Path | None = None,
     log_path: Path | None = None,
@@ -666,6 +372,8 @@ def create_app(
         version=_package_version(),
         description="Read-only drift status and pending-review view for Nigerian DTM IDP figures.",
     )
+
+    service.mount("/images", StaticFiles(directory=Path(__file__).with_name("images")))
 
     def _safe_load() -> tuple[Snapshot, dict[str, dict[str, Any]]]:
         snapshot = _load_snapshot(reports, log, state, lineage)
@@ -708,6 +416,16 @@ def create_app(
                 "lineage_commit": short_commit,
             },
         )
+
+    @service.get("/states/{state_name}", response_class=HTMLResponse)
+    def state_page(state_name: str) -> HTMLResponse:
+        from dtm_sentinel import site
+
+        try:
+            payload = drift_status(state_name)
+        except HTTPException as exc:
+            return HTMLResponse(site.error_page(exc.status_code), status_code=exc.status_code)
+        return HTMLResponse(site._render_state(payload, None))
 
     @service.get("/drift-status/{state_name}")
     def drift_status(state_name: str) -> dict[str, Any]:
@@ -819,16 +537,16 @@ def create_app(
 
     @service.get("/", response_class=HTMLResponse)
     def index() -> HTMLResponse:
+        from dtm_sentinel import site
+
         try:
             snapshot, records = _safe_load()
-        except ServeDataError as exc:
-            error_html = (
-                '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
-                "<title>DTM Sentinel — Service Degraded</title></head>"
-                f"<body><main><h1>Service degraded</h1><p>{_esc(exc)}</p></main></body></html>"
-            )
-            return HTMLResponse(status_code=503, content=error_html)
-        return HTMLResponse(status_code=200, content=_render_html(snapshot, records))
+        except ServeDataError:
+            return HTMLResponse(site.error_page(503), status_code=503)
+        states = sorted(_known_states(snapshot, records).values())
+        return HTMLResponse(
+            site._render_index(snapshot, records, states, None, _credit_line(snapshot.reports))
+        )
 
     return service
 

@@ -296,6 +296,23 @@ def test_index_html_is_accessible_and_escapes_dynamic_values(public_dir: dict[st
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in text
 
 
+def test_state_html_links_and_errors(public_dir: dict[str, Path]) -> None:
+    client = _client(public_dir)
+    assert 'href="/states/Borno"' in client.get("/").text
+    page = client.get("/states/borno")
+    assert page.status_code == 200
+    assert "Mafa" in page.text and 'href="/drift-status/Borno"' in page.text
+    assert "OldTown" not in page.text
+    assert "&lt;script&gt;" in client.get("/states/Northland").text
+    assert client.get("/states/unknown").status_code == 404
+    assert "No flags listed" in client.get("/states/Bauchi").text
+    public_dir["log"].write_text("{bad json", encoding="utf-8")
+    for path in ("/", "/states/Borno"):
+        response = client.get(path)
+        assert response.status_code == 503
+        assert "temporarily unavailable" in response.text
+
+
 def test_committed_public_records_smoke() -> None:
     root = Path(__file__).parents[1]
     app = serve.create_app(

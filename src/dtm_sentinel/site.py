@@ -6,154 +6,17 @@ HTML5 pages plus matching JSON files using relative links only.
 """
 
 import json
+import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from dtm_sentinel import audit, bronze, serve
 
-_CSS = """
-    :root {
-      color-scheme: light;
-      --ink: #111827;
-      --muted: #374151;
-      --surface: #ffffff;
-      --tint: #f8fafc;
-      --border: #cbd5e1;
-      --accent: #0b57d0;
-      --badge-bg: #fef3c7;
-      --badge-ink: #78350f;
-      --badge-border: #b45309;
-      --ok-bg: #ecfdf5;
-      --ok-ink: #065f46;
-      --ok-border: #047857;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      line-height: 1.5;
-      color: var(--ink);
-      background: var(--tint);
-    }
-    .skip-link {
-      position: absolute;
-      left: -9999px;
-      top: 0;
-      padding: 0.75rem 1rem;
-      background: var(--accent);
-      color: #ffffff;
-      font-weight: 600;
-      text-decoration: none;
-      z-index: 100;
-    }
-    .skip-link:focus { left: 0.5rem; top: 0.5rem; }
-    a { color: var(--accent); text-underline-offset: 0.15em; }
-    a:focus-visible, .table-wrap:focus-visible {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
-    }
-    header, main, footer {
-      max-width: 72rem;
-      margin: 0 auto;
-      padding: 1rem 1.25rem;
-    }
-    header {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-    }
-    h1 { margin: 0 0 0.25rem; font-size: 1.75rem; }
-    h2 { margin: 2rem 0 0.75rem; font-size: 1.25rem; }
-    .subtitle { margin: 0 0 0.75rem; color: var(--muted); }
-    nav ul {
-      list-style: none;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 1rem;
-      margin: 0;
-      padding: 0;
-    }
-    main {
-      background: var(--surface);
-      border-left: 1px solid var(--border);
-      border-right: 1px solid var(--border);
-    }
-    .summary-strip {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-      gap: 1rem;
-      margin: 0.5rem 0 1rem;
-    }
-    .card {
-      border: 1px solid var(--border);
-      border-radius: 0.375rem;
-      padding: 0.85rem 1rem;
-      background: var(--tint);
-    }
-    .card-label { display: block; font-size: 0.875rem; color: var(--muted); }
-    .card-value { display: block; font-size: 1.5rem; font-weight: 700; margin-top: 0.2rem; }
-    .table-wrap { overflow-x: auto; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.9375rem;
-    }
-    caption {
-      text-align: left;
-      font-weight: 600;
-      margin-bottom: 0.5rem;
-      color: var(--ink);
-    }
-    th, td {
-      padding: 0.6rem 0.75rem;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-      vertical-align: top;
-    }
-    thead th {
-      background: var(--tint);
-      border-top: 2px solid var(--ink);
-      border-bottom: 2px solid var(--ink);
-      white-space: nowrap;
-    }
-    .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .badge {
-      display: inline-block;
-      padding: 0.15rem 0.5rem;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--badge-ink);
-      background: var(--badge-bg);
-      border: 1px solid var(--badge-border);
-      border-radius: 0.25rem;
-      white-space: nowrap;
-    }
-    .badge-ok {
-      color: var(--ok-ink);
-      background: var(--ok-bg);
-      border-color: var(--ok-border);
-    }
-    .state-links {
-      list-style: none;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem 1rem;
-      padding: 0;
-      margin: 0;
-    }
-    .notice {
-      border-left: 4px solid var(--ink);
-      background: var(--tint);
-      padding: 0.75rem 1rem;
-    }
-    code { font-size: 0.85em; }
-    footer {
-      color: var(--muted);
-      font-size: 0.875rem;
-      border-top: 1px solid var(--border);
-      background: var(--surface);
-    }
-"""
+_REGIONS = json.loads(Path(__file__).with_name("nigeria.json").read_text(encoding="utf8"))
+_CSS = Path(__file__).with_name("dashboard.css").read_text(encoding="utf8")
+_FILTER = Path(__file__).with_name("filters.js").read_text(encoding="utf8")
 
 
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
@@ -257,312 +120,286 @@ def _state_payload(
     }
 
 
-def _page_shell(
+def _shell(
     title: str,
-    subtitle: str,
-    nav_items: list[tuple[str, str]],
-    body_html: str,
+    body: str,
+    home: str,
+    links: list[tuple[str, str]],
     credit: str,
+    *,
+    overview: bool = False,
 ) -> str:
     esc = serve._esc
-    nav_links = "".join(
-        f'<li><a href="{esc(href)}">{esc(label)}</a></li>' for href, label in nav_items
-    )
+    sources = "".join(f'<a href="{esc(url)}">{esc(label)} ↗</a>' for url, label in links)
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{esc(title)}</title>
-  <style>{_CSS}</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{esc(title)} · DTM Sentinel</title>
+<style>{_CSS}</style>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to main content</a>
-  <header>
-    <h1>{esc(title)}</h1>
-    <p class="subtitle">{esc(subtitle)}</p>
-    <nav aria-label="Status page navigation">
-      <ul>{nav_links}</ul>
-    </nav>
-  </header>
-  <main id="main">
-    {body_html}
-    <section aria-labelledby="limits-heading">
-      <h2 id="limits-heading">What this page does not claim</h2>
-      <p class="notice">{esc(serve.DISCLAIMER)}</p>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header><nav aria-label="Main">
+<a class="brand" href="{home}">
+<svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" fill="none">
+<circle cx="18" cy="18" r="15" stroke="#ff637b" stroke-width="2"/>
+<path d="M2 18h9l4-8 6 16 4-8h9" stroke="white" stroke-width="2.4" stroke-linejoin="round"/>
+</svg>DTM Sentinel</a>
+<a href="{home}#queue">Review queue</a><a href="{home}#states">States</a>
+<a href="{home}#rounds">Survey rounds</a>
+<span class="country">Nigeria</span></nav></header>
+<main id="main">
+{body}
+</main>
+<footer class="{"photo" if overview else ""}">
+<div><p>{esc(credit)}</p>{_CREDITS if overview else ""}</div>
+<div>{sources}</div>
+</footer>
+</body></html>"""
+
+
+def error_page(status: int) -> str:
+    title = "State not found" if status == 404 else "Reports temporarily unavailable"
+    return _shell(title, f'<h1>{title}</h1><a href="/">Return to the dashboard</a>', "/", [], "")
+
+
+def _date(value: Any) -> str:
+    try:
+        return datetime.strptime(str(value), "%Y-%m-%d").strftime("%d %b %Y")
+    except ValueError:
+        return serve._esc(value) or "Undated"
+
+
+def _overview(pending: list[dict[str, Any]], counts: dict[str, int], links: dict[str, str]) -> str:
+    """Compare the largest individual changes. The map covers the full queue."""
+    esc = serve._esc
+    if not pending:
+        return ""
+    ranked = sorted(pending, key=lambda f: abs(f["change"] or 0), reverse=True)[:6]
+    peak = abs(ranked[0]["change"] or 0) or 1
+    bars = []
+    for item in ranked:
+        delta = item["change"] or 0
+        state = str(item["state"])
+        area = str(item["area"]).removesuffix(f" ({state})")
+        direction = "up" if delta >= 0 else "down"
+        bars.append(f"""<li class="{direction}">
+        <a href="{links[state]}">{esc(area)}</a>
+        <span aria-hidden="true"><i style="width:{abs(delta) * 50 / peak:.2f}%"></i></span>
+        <b>{serve._fmt_signed_int(item["change"])}</b></li>""")
+
+    paths = []
+    for name, shape in _REGIONS.items():
+        n = counts.get(name, 0)
+        label = f"{name} · {n} pending"
+        marker = f'<text x="{shape["x"]}" y="{shape["y"]}">{n}</text>' if n else ""
+        paths.append(f"""<a href="{links[name]}" aria-label="{esc(label)}"
+        class="level-{min(n, 2)}"><title>{esc(label)}</title>
+        <path d="{shape["path"]}"/>{marker}</a>""")
+    return f"""
+    <div class="overview">
+    <section class="changes">
+    <h2>Largest changes</h2>
+    <p>Change in reported counts · {len(bars)} of {len(pending)} pending</p>
+    <ol>{"".join(bars)}</ol>
+    <div class="key"><span class="down">Decrease</span><span class="up">Increase</span></div>
     </section>
-  </main>
-  <footer>
-    <p>{esc(credit)}</p>
-  </footer>
-</body>
-</html>
+    <section class="geography">
+    <div class="line"><h2>Pending reviews by state</h2>
+    <a href="#ranked">List view ↓</a></div>
+    <svg viewBox="0 0 816 666" role="group" aria-label="Nigeria, pending reviews by state">
+    {"".join(paths)}</svg>
+    <div class="key"><span class="none">None</span><span class="one">1 review</span>
+    <span class="many">2 or more</span></div>
+    </section></div>"""
+
+
+_CREDITS = """
+<details class="credits"><summary>Map and photo credits</summary>
+<p>State boundaries adapted from
+<a href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth</a>
+(public domain). Shading shows open reviews, not security risk.</p>
+<p>Historical photographs from Maiduguri provide context only.
+The images are cropped and tinted for display.</p>
+<p><a href="https://commons.wikimedia.org/wiki/File:IDP_Camp_Maiduguri_Borno_State_Nigeria.jpg">
+IDP Camp Maiduguri Borno State Nigeria</a> · Ifeatu Nnaobi, 2018.
+Photo and adapted display licensed under
+<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+<p><a href="https://commons.wikimedia.org/wiki/File:Civilian_Joint_Force_members_patrol_in_Maiduguri.jpg">
+Civilian Joint Force members patrol in Maiduguri</a> · C. Oduah, Voice of America,
+2016. Public domain in the United States.</p></details>
 """
 
 
 def _render_index(
     snapshot: serve.Snapshot,
     records: dict[str, dict[str, Any]],
-    active_states: list[str],
     all_states: list[str],
-    generated_at: str,
+    generated_at: str | None,
     credit: str,
 ) -> str:
     esc = serve._esc
     pending = serve._pending_items(records)
+    static = generated_at is not None
+    home = "index.html" if static else "/"
 
-    round_rows = []
+    def url(state: str) -> str:
+        if static:
+            return f"states/{esc(bronze.slug(state))}.html"
+        return "/states/" + quote(state, safe="")
+
+    counts: dict[str, int] = {}
+    rows = []
+    peak = max([abs(x["change"] or 0) for x in pending] + [1])
+    for item in pending:
+        state = str(item["state"])
+        counts[state] = counts.get(state, 0) + 1
+        area = str(item["area"]).removesuffix(f" ({state})")
+        delta = item["change"] or 0
+        direction = "up" if delta > 0 else "down" if delta < 0 else "flat"
+        rows.append(f"""
+        <tr data-direction="{direction}" data-place="{esc(area)} {esc(state)}">
+        <td><a href="{url(state)}">{esc(area)}</a><small>{esc(state)}</small>
+        <small class="compact-date">{_date(item["reporting_date"])}</small></td>
+        <td class="date">{_date(item["reporting_date"])}</td>
+        <td class="previous">{serve._fmt_int(item["prev_idps"])}</td>
+        <td class="latest">{serve._fmt_int(item["idps"])}
+        <small class="compact-prev">Prev. {serve._fmt_int(item["prev_idps"])}</small></td>
+        <td class="{direction} delta">{serve._fmt_signed_int(item["change"])}
+        <span class="axis" aria-hidden="true">
+        <i style="width:{abs(delta) * 50 / peak:.2f}%"></i></span></td>
+        <td class="score">{serve._fmt_score(item["score"])}</td>
+        </tr>""")
+    rounds = []
     for report in snapshot.reports:
         d = report.data
-        areas = d.get("areas", {})
-        round_rows.append(
-            "<tr>"
-            f"<td>{esc(d.get('operation', report.series))}</td>"
-            f"<td>{esc(d.get('round'))}</td>"
-            f"<td>{esc(d.get('reporting_date'))}</td>"
-            f"<td>{esc(d.get('model_version'))}</td>"
-            f'<td class="num">{esc(areas.get("flagged", len(d.get("flagged", []))))}</td>'
-            f'<td class="num">{esc(len(d.get("went_quiet", [])))}</td>'
-            f'<td class="num">{esc(len(d.get("cause_changed", [])))}</td>'
-            "</tr>"
-        )
-    rounds_html = (
-        '<div class="table-wrap" tabindex="0">'
-        "<table>"
-        "<caption>Latest survey round checked per series</caption>"
-        "<thead><tr>"
-        '<th scope="col">Series</th>'
-        '<th scope="col">Round</th>'
-        '<th scope="col">Reporting date</th>'
-        '<th scope="col">Model version</th>'
-        '<th scope="col" class="num">Flagged</th>'
-        '<th scope="col" class="num">Went quiet</th>'
-        '<th scope="col" class="num">Cause changed</th>'
-        "</tr></thead>"
-        f"<tbody>{''.join(round_rows)}</tbody>"
-        "</table></div>"
-        if round_rows
-        else "<p>No round reports are available yet.</p>"
+        flagged = d.get("areas", {}).get("flagged", len(d.get("flagged", [])))
+        rounds.append(f"""<article>
+        <div class="line"><strong>Round {esc(d.get("round"))}</strong>
+        <time>{_date(d.get("reporting_date"))}</time></div>
+        <h3>{esc(d.get("operation", report.series))}</h3>
+        <div class="stats"><span><b>{esc(flagged)}</b> Flagged</span>
+        <span><b>{len(d.get("went_quiet", []))}</b> Went quiet</span>
+        <span><b>{len(d.get("cause_changed", []))}</b> Cause changed</span></div>
+        <details><summary>Round details</summary>
+        <p>Model version {esc(d.get("model_version"))}. Areas that went quiet reported
+        in the previous round only. Cause changes refer to the main reason for displacement.</p>
+        </details></article>""")
+    states = "".join(f'<a href="{url(name)}">{esc(name)}<span>↗</span></a>' for name in all_states)
+    ranked = "".join(
+        f'<a href="{url(name)}">{esc(name)}<b>{count}</b></a>'
+        for name, count in sorted(counts.items(), key=lambda x: (-x[1], x[0]))
     )
-
-    pending_rows = []
-    for item in pending:
-        state_slug = bronze.slug(str(item["state"]))
-        pending_rows.append(
-            "<tr>"
-            f'<td><a href="states/{esc(state_slug)}.html">{esc(item["area"])}</a></td>'
-            f"<td>{esc(item['reporting_date'])}</td>"
-            f'<td class="num">{serve._fmt_int(item["prev_idps"])}</td>'
-            f'<td class="num">{serve._fmt_int(item["idps"])}</td>'
-            f'<td class="num">{serve._fmt_signed_int(item["change"])}</td>'
-            f'<td class="num">{serve._fmt_score(item["score"])}</td>'
-            '<td><span class="badge">PENDING_REVIEW</span></td>'
-            f"<td><code>{esc(item['alert_id'])}</code></td>"
-            "</tr>"
-        )
-    pending_html = (
-        '<div class="table-wrap" tabindex="0">'
-        "<table>"
-        f"<caption>{len(pending)} flag(s) waiting for human review</caption>"
-        "<thead><tr>"
-        '<th scope="col">Area</th>'
-        '<th scope="col">Reporting date</th>'
-        '<th scope="col" class="num">Previous</th>'
-        '<th scope="col" class="num">Latest</th>'
-        '<th scope="col" class="num">Change</th>'
-        '<th scope="col" class="num">Score</th>'
-        '<th scope="col">Status</th>'
-        '<th scope="col">Flag ID</th>'
-        "</tr></thead>"
-        f"<tbody>{''.join(pending_rows)}</tbody>"
-        "</table></div>"
-        if pending_rows
-        else "<p>No flags are currently waiting for review.</p>"
+    controls = """<div class="filters" hidden>
+    <label><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20"
+    stroke="currentColor" stroke-width="1.7" fill="none"><circle cx="8" cy="8" r="6"/>
+    <path d="M13 13l5 5"/></svg>
+    <input type="search" aria-label="Search area or state"
+      placeholder="Search area or state"></label>
+    <div role="group" aria-label="Change direction">
+    <button data-filter="all" aria-pressed="true">All</button>
+    <button data-filter="up" aria-pressed="false">Increases</button>
+    <button data-filter="down" aria-pressed="false">Decreases</button></div></div>"""
+    table = (
+        f"""{controls}
+    <table><caption>People recorded by area · PENDING_REVIEW</caption>
+    <thead><tr><th scope="col">Area</th><th scope="col" class="date">Survey date</th>
+    <th scope="col" class="previous">Previous</th><th scope="col">Latest</th>
+    <th scope="col">Change</th><th scope="col">Score</th></tr></thead>
+    <tbody>{"".join(rows)}</tbody></table>
+    <p id="empty" hidden>No matching areas. <button>Clear filters</button></p>
+    <script>{_FILTER}</script>"""
+        if rows
+        else '<p class="empty">No flags waiting for review.</p>'
     )
-
-    active_html = (
-        '<ul class="state-links">'
-        + "".join(
-            f'<li><a href="states/{esc(bronze.slug(name))}.html">{esc(name)}</a></li>'
-            for name in active_states
-        )
-        + "</ul>"
-        if active_states
-        else "<p>No states have entries in the latest reports or audit log.</p>"
-    )
-
-    all_html = (
-        '<ul class="state-links">'
-        + "".join(
-            f'<li><a href="states/{esc(bronze.slug(name))}.html">{esc(name)}</a></li>'
-            for name in all_states
-        )
-        + "</ul>"
-    )
-
+    built = f"<p>Page built {esc(generated_at)}</p>" if static else ""
     body = f"""
-    <section aria-labelledby="summary-heading">
-      <h2 id="summary-heading">Summary</h2>
-      <div class="summary-strip">
-        <div class="card">
-          <span class="card-label">Series reported</span>
-          <span class="card-value">{len(snapshot.reports)}</span>
-        </div>
-        <div class="card">
-          <span class="card-label">Flags waiting for review</span>
-          <span class="card-value">{len(pending)}</span>
-        </div>
-        <div class="card">
-          <span class="card-label">States with entries</span>
-          <span class="card-value">{len(active_states)}</span>
-        </div>
-      </div>
-      <p class="subtitle">Page built {esc(generated_at)}.</p>
-    </section>
-
-    <section aria-labelledby="rounds-heading">
-      <h2 id="rounds-heading">Latest rounds checked</h2>
-      {rounds_html}
-    </section>
-
-    <section aria-labelledby="pending-heading">
-      <h2 id="pending-heading">Flags waiting for review</h2>
-      <p>
-        Decisions are recorded through the command line (<code>dtm-sentinel review</code>) and
-        appended to the audit logbook. This page rebuilds after each update.
-      </p>
-      {pending_html}
-    </section>
-
-    <section aria-labelledby="active-states-heading">
-      <h2 id="active-states-heading">States in the latest reports</h2>
-      {active_html}
-    </section>
-
-    <section aria-labelledby="all-states-heading">
-      <h2 id="all-states-heading">All states</h2>
-      {all_html}
-    </section>
-    """
-    return _page_shell(
-        "DTM Sentinel — Displacement Drift Status",
-        "Static status page for unusual changes in IOM DTM displacement figures for Nigeria.",
-        [("health.json", "Health (JSON)"), ("pending.json", "Pending reviews (JSON)")],
-        body,
-        credit,
-    )
+    <div class="banner"><h1>Displacement monitor</h1>
+    <p class="intro">Unusual changes in the number of internally displaced people in Nigeria.</p>
+    </div>
+    {_overview(pending, counts, {name: url(name) for name in all_states})}
+    <div class="grid"><section id="queue">
+    <div class="line heading"><h2>Review queue</h2>
+    <span role="status">{len(rows)} pending</span></div>
+    {table}</section>
+    <aside><section id="rounds"><h2>Latest survey rounds</h2>
+    {"".join(rounds) or "<p>No round reports are available yet.</p>"}</section>
+    <section id="ranked"><h2>Pending by state</h2>
+    <div class="ranked">{ranked or "<p>No pending reviews.</p>"}</div>
+    <a href="#states">Browse all states ↓</a></section></aside></div>
+    <section id="states"><h2>States and Federal Capital Territory</h2>
+    <div class="directory">{states}</div></section>{built}"""
+    links = [
+        ("health.json" if static else "/health", "Health (JSON)"),
+        ("pending.json" if static else "/pending", "Pending reviews (JSON)"),
+    ]
+    return _shell("Displacement monitor", body, home, links, credit, overview=True)
 
 
-def _render_state(payload: dict[str, Any], slug: str) -> str:
+def _render_state(payload: dict[str, Any], slug: str | None) -> str:
     esc = serve._esc
-    state_name = str(payload["state"])
-    status = str(payload["status"])
-    badge_class = "badge" if status == audit.PENDING else "badge badge-ok"
-
-    flagged_rows = []
-    for item in payload["flagged"]:
-        decision = item.get("decision")
-        decision_text = (
-            f"{decision.get('by')} ({decision.get('at')}): {decision.get('reason')}"
-            if isinstance(decision, dict)
-            else "Waiting for decision"
-        )
-        notes = item.get("notes", [])
-        notes_text = (
-            "; ".join(f"{n.get('by')}: {n.get('reason')}" for n in notes) if notes else "None"
-        )
-        review_status = str(item.get("review", audit.PENDING))
-        row_badge = "badge" if review_status == audit.PENDING else "badge badge-ok"
-        flagged_rows.append(
-            "<tr>"
-            f"<td>{esc(item.get('area'))}</td>"
-            f"<td>{esc(item.get('round'))}</td>"
-            f'<td class="num">{serve._fmt_int(item.get("prev_idps"))}</td>'
-            f'<td class="num">{serve._fmt_int(item.get("idps"))}</td>'
-            f'<td class="num">{serve._fmt_signed_int(item.get("change"))}</td>'
-            f'<td class="num">{serve._fmt_score(item.get("score"))}</td>'
-            f'<td><span class="{row_badge}">{esc(review_status)}</span></td>'
-            f"<td>{esc(decision_text)}</td>"
-            f"<td>{esc(notes_text)}</td>"
-            "</tr>"
-        )
-    flagged_html = (
-        '<div class="table-wrap" tabindex="0">'
-        "<table>"
-        f"<caption>Flagged areas in {esc(state_name)}</caption>"
-        "<thead><tr>"
-        '<th scope="col">Area</th>'
-        '<th scope="col">Round</th>'
-        '<th scope="col" class="num">Previous</th>'
-        '<th scope="col" class="num">Latest</th>'
-        '<th scope="col" class="num">Change</th>'
-        '<th scope="col" class="num">Score</th>'
-        '<th scope="col">Review</th>'
-        '<th scope="col">Decision</th>'
-        '<th scope="col">Notes</th>'
-        "</tr></thead>"
-        f"<tbody>{''.join(flagged_rows)}</tbody>"
-        "</table></div>"
-        if flagged_rows
-        else "<p>No areas in this state were flagged in the latest reports.</p>"
+    state = str(payload["state"])
+    home = "../index.html" if slug else "/"
+    data = f"{slug}.json" if slug else "/drift-status/" + quote(state, safe="")
+    cards = []
+    for f in payload["flagged"]:
+        status = str(f.get("review", audit.PENDING))
+        decision = f.get("decision")
+        note = ""
+        if decision:
+            note = (
+                f"<p>{esc(decision['by'])} · {esc(decision['at'])} · {esc(decision['reason'])}</p>"
+            )
+        for n in f.get("notes", []):
+            note += f"<p>{esc(n.get('by'))} · {esc(n.get('reason'))}</p>"
+        direction = "up" if (f.get("change") or 0) > 0 else "down"
+        cards.append(f"""<article>
+        <div class="line"><h3>{esc(f["area"])}</h3>
+        <span class="badge" title="{esc(status)}">{esc(status.replace("_", " ").title())}</span>
+        </div><p>Round {esc(f["round"])} · {_date(f.get("reporting_date"))}</p>
+        <div class="stats">
+        <span><b>{serve._fmt_int(f.get("prev_idps"))}</b> Previous</span>
+        <span><b>{serve._fmt_int(f.get("idps"))}</b> Latest</span>
+        <span><b class="{direction}">{serve._fmt_signed_int(f.get("change"))}</b> Change</span>
+        <span><b>{serve._fmt_score(f.get("score"))}</b> Score</span></div>
+        {note}<details><summary>Flag ID</summary><code>{esc(f.get("alert_id"))}</code></details>
+        </article>""")
+    latest_ids = {f.get("alert_id") for f in payload["flagged"]}
+    earlier = "".join(
+        f"<p>{esc(rec['area'])} · {_date(rec['reporting_date'])} · "
+        f"{serve._fmt_signed_int(rec['change'])}</p><code>{esc(rec['alert_id'])}</code>"
+        for rec in payload["audit_history"]
+        if rec["status"] == audit.PENDING and rec["alert_id"] not in latest_ids
     )
-
-    quiet_items = payload["went_quiet"]
-    quiet_html = (
-        "<ul>"
-        + "".join(
-            f"<li>{esc(q.get('area'))} — last {serve._fmt_int(q.get('last_idps'))} "
-            f"in round {esc(q.get('last_round'))}</li>"
-            for q in quiet_items
-        )
-        + "</ul>"
-        if quiet_items
-        else "<p>None.</p>"
+    if earlier:
+        earlier = f"<article><h3>Earlier flags awaiting review</h3>{earlier}</article>"
+    quiet = "".join(
+        f"<p>{esc(q.get('area'))} · {serve._fmt_int(q.get('last_idps'))} "
+        f"in round {esc(q.get('last_round'))}</p>"
+        for q in payload["went_quiet"]
     )
-
-    cause_items = payload["cause_changed"]
-    cause_html = (
-        "<ul>"
-        + "".join(
-            f"<li>{esc(c.get('area'))}: {esc(c.get('from'))} to {esc(c.get('to'))}</li>"
-            for c in cause_items
-        )
-        + "</ul>"
-        if cause_items
-        else "<p>None.</p>"
+    causes = "".join(
+        f"<p>{esc(q.get('area'))} · {esc(q.get('from'))} → {esc(q.get('to'))}</p>"
+        for q in payload["cause_changed"]
     )
-
-    body = f"""
-    <section aria-labelledby="state-summary">
-      <h2 id="state-summary">Current status</h2>
-      <p><span class="{badge_class}">{esc(status)}</span></p>
-      <p>Pending flags waiting for review: <strong>{esc(payload["pending_review"])}</strong>.</p>
-    </section>
-
-    <section aria-labelledby="state-flagged">
-      <h2 id="state-flagged">Flagged areas</h2>
-      {flagged_html}
-    </section>
-
-    <section aria-labelledby="state-quiet">
-      <h2 id="state-quiet">Went quiet</h2>
-      {quiet_html}
-    </section>
-
-    <section aria-labelledby="state-cause">
-      <h2 id="state-cause">Main cause changed</h2>
-      {cause_html}
-    </section>
-    """
-    return _page_shell(
-        f"DTM Sentinel — {state_name}",
-        f"Latest displacement drift status and review record for {state_name}.",
-        [
-            ("../index.html", "Back to all states"),
-            (f"{slug}.json", "State data (JSON)"),
-            ("../pending.json", "Pending reviews (JSON)"),
-        ],
+    body = f"""<a href="{home}">← Dashboard</a><h1>{esc(state)}</h1>
+    <p class="intro">{esc(payload["pending_review"])} pending across all rounds</p>
+    <div class="grid"><section><h2>Flagged areas in the latest reports</h2>
+    {"".join(cards) or "<p>No flags listed for this state in the latest reports.</p>"}
+    {earlier}</section>
+    <aside><section><h2>Stopped reporting</h2>{quiet or "<p>None recorded.</p>"}</section>
+    <section><h2>Main cause changed</h2>{causes or "<p>None recorded.</p>"}</section>
+    </aside></div>"""
+    return _shell(
+        state,
         body,
+        home,
+        [
+            (data, "State data (JSON)"),
+            ("../pending.json" if slug else "/pending", "Pending reviews (JSON)"),
+        ],
         str(payload["credit"]),
     )
 
@@ -584,6 +421,10 @@ def build_site(
 
     states_dir = out_dir / "states"
     states_dir.mkdir(parents=True, exist_ok=True)
+    images = out_dir / "images"
+    images.mkdir(exist_ok=True)
+    for photo in ("camp.jpg", "patrol.jpg"):
+        shutil.copyfile(Path(__file__).with_name("images") / photo, images / photo)
     (out_dir / ".nojekyll").write_text("", encoding="utf-8", newline="\n")
 
     available = [
@@ -637,7 +478,7 @@ def build_site(
         )
 
     (out_dir / "index.html").write_text(
-        _render_index(snapshot, records, active, all_states, generated_at, credit),
+        _render_index(snapshot, records, all_states, generated_at, credit),
         encoding="utf-8",
         newline="\n",
     )

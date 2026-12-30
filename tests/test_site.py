@@ -169,3 +169,11 @@ def test_cli_site_builds_committed_public_records(tmp_path: Path) -> None:
     assert health["pending_reviews"] == 13
     assert (out / "states" / "yobe.html").exists()
     assert (out / "states" / "cross-river.json").exists()
+
+    index = (out / "index.html").read_text(encoding="utf-8")
+    assert index.count('class="level-') == 37
+    assert 'aria-label="Yobe · 2 pending"' in index
+    assert 'href="states/yobe.html"' in index
+    assert "CC BY-SA 4.0" in index
+    for photo in ("camp.jpg", "patrol.jpg"):
+        assert (out / "images" / photo).is_file()
