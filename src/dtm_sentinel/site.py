@@ -237,12 +237,6 @@ Civilian Joint Force members patrol in Maiduguri</a> · C. Oduah, Voice of Ameri
 """
 
 
-def _chat_data(pending: list[dict[str, Any]]) -> str:
-    keys = ("area", "state", "change", "prev_idps", "idps", "score", "reporting_date")
-    rows = [{key: item.get(key) for key in keys} for item in pending]
-    return json.dumps(rows).replace("<", r"\u003c")
-
-
 def _context(pending: list[dict[str, Any]], rounds: dict[str, Any]) -> str:
     esc = serve._esc
     items = news.load_news()
@@ -281,35 +275,31 @@ def _context(pending: list[dict[str, Any]], rounds: dict[str, Any]) -> str:
     <section id="brief">
     <div class="line"><h2>AI IDP Monitor</h2><small>{method}</small></div>
     <div class="digest">{sections}</div>
-    <div class="sources"><a href="#queue">Check the figures</a>
-    <a href="#chat">Ask the data desk</a>
-    <a href="#news">Read the headlines</a></div>
     </section>
     <div class="context">
     <section id="news"><h2>Displacement news in Nigeria</h2>
-    <p>These reports provide context. They cannot establish why a survey count changed.</p>
+    <p>Selected reports from Nigerian newsrooms. Publication dates may differ
+    from the survey dates.</p>
     {headlines}</section>
     <section id="chat" aria-labelledby="chat-title">
     <div class="byline">
-    <img src="images/journalist.png" width="68" height="68" loading="lazy" alt="">
-    <div><h2 id="chat-title">Ask the data desk</h2>
-    <small>Automated guide &middot; Dashboard data only</small></div></div>
-    <p>Ask about an area, a change or a headline. Follow-ups count toward five questions.
-    Reload to clear the chat and start again.</p>
-    <noscript>Enable JavaScript to ask questions.</noscript>
+    <img src="images/journalist.png" width="76" height="76" loading="lazy"
+         alt="Illustration of Amina wearing a plum hijab">
+    <div><h2 id="chat-title">Amina</h2>
+    <small>AI data journalist &middot; DeepSeek</small></div></div>
+    <p>Hello, I&rsquo;m Amina. I can help you compare places, understand why a change
+    was flagged or put a headline in context. Which area would you like to explore?</p>
+    <noscript>Enable JavaScript to ask a question.</noscript>
     <div class="conversation" hidden>
-    <div class="prompts">
-    <button type="button">Where was the biggest rise?</button>
-    <button type="button">What about Yobe?</button>
-    <button type="button">What is a score?</button></div>
-    <div class="messages" role="log" aria-label="Questions and answers" tabindex="0"></div>
+    <div class="messages" role="log" aria-label="Conversation with Amina" tabindex="0"></div>
     <form autocomplete="off">
-    <input aria-label="Ask about dashboard data" maxlength="240" required
-      placeholder="Ask about the figures..." autocomplete="off">
-    <button type="submit">Ask</button></form>
-    <small aria-live="polite" class="remaining"></small></div>
+    <input aria-label="Message Amina" maxlength="400" required
+      placeholder="Ask about a place or survey" autocomplete="off">
+    <button type="submit">Send</button></form>
+    <small aria-live="polite" class="remaining"></small>
+    <small class="privacy">DeepSeek receives the conversation with each question.
+    Leave out personal details. Reloading clears this chat from your browser.</small></div>
     </section></div>
-    <script type="application/json" id="chat-data">{_chat_data(pending)}</script>
     <section id="guide" aria-label="Survey definitions">
     <div><img src="images/quarters.jpg" alt="Shelters at a displacement camp in Maiduguri"
          width="1280" height="853" loading="lazy">
@@ -554,6 +544,17 @@ def build_site(
     _write_json(
         out_dir / "pending.json",
         {"pending_count": len(pending), "items": pending},
+    )
+
+    chat_keys = ("area", "state", "change", "prev_idps", "idps", "score", "reporting_date")
+    _write_json(
+        out_dir / "chat-context.json",
+        {
+            "rounds": snapshot.latest_rounds,
+            "reports": available,
+            "pending": [{key: row.get(key) for key in chat_keys} for row in pending],
+            "news": news.load_news()[:3],
+        },
     )
 
     all_states_map: dict[str, str] = {serve._normalize(s): s for s in serve.NIGERIAN_STATES}

@@ -37,3 +37,6 @@ CLAUDE.local.md
 .idea/
 .DS_Store
 Thumbs.db
+
+# Cloudflare CLI account cache and local runtime state
+.wrangler/

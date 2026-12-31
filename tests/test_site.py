@@ -181,9 +181,10 @@ def test_cli_site_builds_committed_public_records(tmp_path: Path) -> None:
     summary = index.split('id="brief"')[1].split("</section>")[0]
     assert "AI IDP Monitor" in summary and "<details" not in summary
     assert summary.count("<ul>") == 4 and "Round 52" in summary
-    assert 'id="chat"' in index and 'id="chat-data"' in index
-    chat_data = index.split('id="chat-data">')[1].split("</script>")[0]
-    assert len(json.loads(chat_data)) == health["pending_reviews"]
+    assert 'id="chat"' in index and "Amina" in index
+    assert "Check the figures" not in index and "Read the headlines" not in index
+    chat_data = (out / "chat-context.json").read_text(encoding="utf-8")
+    assert len(json.loads(chat_data)["pending"]) == health["pending_reviews"]
     assert "review_command" not in chat_data and "notes" not in chat_data
     for photo in ("camp.jpg", "patrol.jpg", "quarters.jpg", "journalist.png"):
         assert (out / "images" / photo).is_file()

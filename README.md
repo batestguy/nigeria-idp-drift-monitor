@@ -139,9 +139,9 @@ Displacement data: International Organization for Migration (IOM), Displacement 
 
 ### AI IDP Monitor
 
-The dashboard shows a bullet-point summary of the survey rounds, pending changes, interpretation and news. Every successful round check refreshes the publisher feeds and rebuilds the summary, even when the review queue is unchanged. Twice-daily news checks also continue. Filtering the table has no effect on this summary. The site never asks visitors for a key or makes a paid model call.
+The dashboard shows a bullet-point summary of the survey rounds, pending changes, interpretation and news. Every successful round check refreshes the publisher feeds and rebuilds the summary, even when the review queue is unchanged. Twice-daily news checks also continue. Filtering the table has no effect on this summary. Reading the summary does not trigger a paid model call.
 
-The initial DeepSeek Flash draft was edited against the public observations and dated headlines. It is displayed only for the matching evidence in `reviewed.json`. One trial request used 429 input and 211 output tokens. At peak rates of $0.30 and $1.20 per million respectively, the estimated cost is $0.000382, within the $1.50 total trial limit. No recurring DeepSeek requests are configured.
+The initial DeepSeek Flash draft was edited against the public observations and dated headlines. It is displayed only for the matching evidence in `reviewed.json`. One trial request used 429 input and 211 output tokens. At peak rates of $0.30 and $1.20 per million respectively, the estimated cost is $0.000382, within the $1.50 total trial limit. Scheduled summaries do not call DeepSeek.
 
 On new inputs the Pages build can run LangGraph with Qwen3.5-0.8B locally on the build machine. The survey and news readers select a caution and headline topics. A rules-based check limits those choices to known labels and matching headline terms. Python calculates the figures from the queue. The output describes headlines only and cannot confirm an event or attribute a survey change to it. If inference fails or the inputs change, a rule-based summary remains available.
 
@@ -149,9 +149,13 @@ To regenerate the optional plan, build the static site first, then run
 `uv run --with langgraph==1.3.6 python build_brief.py PATH_TO_LLAMA_SERVER PATH_TO_GGUF _site/pending.json`
 and rebuild the site. The Pages workflow pins the runner and model checksums. Only the generated site is published.
 
-### Ask the data desk
+### Amina, the AI data journalist
 
-The illustrated journalist is fictional. This browser-based question box uses rules to look up public pending counts, changes, survey dates, scores and displayed headlines. Follow-ups can refer to the previous selection. Each page load allows five questions, including suggested prompts. Reloading clears the conversation and resets the counter. No message leaves the page, and no paid model, database or account is involved. The five-question limit is a user interface feature, not a security or billing control.
+Amina is a fictional assistant. Each question sends the current conversation to DeepSeek Flash through a Cloudflare Worker. The worker reads the dashboard's public `chat-context.json`, which contains survey rounds, review counts, dates, scores and headline references. The browser keeps the conversation in memory for five questions. Reloading clears that copy. The service ledger stores a random session ID and turn numbers only. Visitors should avoid sharing personal details.
+
+The public trial reserves one cent for the earlier summary and one cent for each of up to 149 chat attempts, including failures. The shared SQLite ledger in `chat-service/worker.mjs` reserves each attempt before the provider call. Reloading never resets the shared allowance. Requests are limited to 22,000 UTF-8 bytes of provider payload and 320 output tokens. The allowance assumes the published DeepSeek Flash peak rates above. Recheck pricing before changing the model or caps. Anyone can use the shared allowance, and the origin check does not authenticate users.
+
+The Worker deploys separately using `wrangler deploy --config chat-service/wrangler.toml --no-bundle`. Configure `DEEPSEEK_API_KEY` only as an encrypted Worker secret. Preserve the Worker name, Durable Object binding, object name and ledger across releases. Replacing the ledger would reset the trial. Never embed a provider key in the site or its build outputs.
 
 ### Dashboard imagery and boundaries
 
