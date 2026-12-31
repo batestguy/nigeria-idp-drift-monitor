@@ -149,6 +149,10 @@ To regenerate the optional plan, build the static site first, then run
 `uv run --with langgraph==1.3.6 python build_brief.py PATH_TO_LLAMA_SERVER PATH_TO_GGUF _site/pending.json`
 and rebuild the site. The Pages workflow pins the runner and model checksums. Only the generated site is published.
 
+### Ask the data desk
+
+The illustrated journalist is fictional. This browser-based question box uses rules to look up public pending counts, changes, survey dates, scores and displayed headlines. Follow-ups can refer to the previous selection. Each page load allows five questions, including suggested prompts. Reloading clears the conversation and resets the counter. No message leaves the page, and no paid model, database or account is involved. The five-question limit is a user interface feature, not a security or billing control.
+
 ### Dashboard imagery and boundaries
 
 The photographs are historical context. Their licenses are separate from the code license.

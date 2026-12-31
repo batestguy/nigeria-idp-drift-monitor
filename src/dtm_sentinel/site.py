@@ -16,6 +16,7 @@ from dtm_sentinel import audit, brief, bronze, news, serve
 
 _REGIONS = json.loads(Path(__file__).with_name("nigeria.json").read_text(encoding="utf8"))
 _CSS = Path(__file__).with_name("dashboard.css").read_text(encoding="utf8")
+_CHAT = Path(__file__).with_name("chat.js").read_text(encoding="utf8")
 _FILTER = Path(__file__).with_name("filters.js").read_text(encoding="utf8")
 
 
@@ -236,6 +237,12 @@ Civilian Joint Force members patrol in Maiduguri</a> · C. Oduah, Voice of Ameri
 """
 
 
+def _chat_data(pending: list[dict[str, Any]]) -> str:
+    keys = ("area", "state", "change", "prev_idps", "idps", "score", "reporting_date")
+    rows = [{key: item.get(key) for key in keys} for item in pending]
+    return json.dumps(rows).replace("<", r"\u003c")
+
+
 def _context(pending: list[dict[str, Any]], rounds: dict[str, Any]) -> str:
     esc = serve._esc
     items = news.load_news()
@@ -275,13 +282,38 @@ def _context(pending: list[dict[str, Any]], rounds: dict[str, Any]) -> str:
     <div class="line"><h2>AI IDP Monitor</h2><small>{method}</small></div>
     <div class="digest">{sections}</div>
     <div class="sources"><a href="#queue">Check the figures</a>
+    <a href="#chat">Ask the data desk</a>
     <a href="#news">Read the headlines</a></div>
     </section>
     <div class="context">
+    <section id="news"><h2>Displacement news in Nigeria</h2>
+    <p>These reports provide context. They cannot establish why a survey count changed.</p>
+    {headlines}</section>
+    <section id="chat" aria-labelledby="chat-title">
+    <div class="byline">
+    <img src="images/journalist.png" width="68" height="68" loading="lazy" alt="">
+    <div><h2 id="chat-title">Ask the data desk</h2>
+    <small>Automated guide &middot; Dashboard data only</small></div></div>
+    <p>Ask about an area, a change or a headline. Follow-ups count toward five questions.
+    Reload to clear the chat and start again.</p>
+    <noscript>Enable JavaScript to ask questions.</noscript>
+    <div class="conversation" hidden>
+    <div class="prompts">
+    <button type="button">Where was the biggest rise?</button>
+    <button type="button">What about Yobe?</button>
+    <button type="button">What is a score?</button></div>
+    <div class="messages" role="log" aria-label="Questions and answers" tabindex="0"></div>
+    <form autocomplete="off">
+    <input aria-label="Ask about dashboard data" maxlength="240" required
+      placeholder="Ask about the figures..." autocomplete="off">
+    <button type="submit">Ask</button></form>
+    <small aria-live="polite" class="remaining"></small></div>
+    </section></div>
+    <script type="application/json" id="chat-data">{_chat_data(pending)}</script>
     <section id="guide" aria-label="Survey definitions">
-    <img src="images/quarters.jpg" alt="Shelters at a displacement camp in Maiduguri"
+    <div><img src="images/quarters.jpg" alt="Shelters at a displacement camp in Maiduguri"
          width="1280" height="853" loading="lazy">
-    <small>Maiduguri, Borno · 2018 · Ifeatu Nnaobi</small>
+    <small>Maiduguri, Borno · 2018 · Ifeatu Nnaobi</small></div><div>
     <p>Each round counts people recorded as internally displaced. A rise or fall can reflect
     people moving, a change in survey coverage, or both.</p>
     <p>{esc(serve.DISCLAIMER)}</p>
@@ -289,10 +321,8 @@ def _context(pending: list[dict[str, Any]], rounds: dict[str, Any]) -> str:
     <p>The score compares a change with the area's usual variation. A positive score means
     an increase and a negative score means a decrease. The farther from zero, the more
     unusual the change. For example, −4 is a more unusual change than +2.</p></details>
-    </section>
-    <section id="news"><h2>Displacement news in Nigeria</h2>
-    <p>These reports provide context. They cannot establish why a survey count changed.</p>
-    {headlines}</section></div>"""
+    </div></section>
+    """
 
 
 def _render_index(
@@ -394,7 +424,8 @@ def _render_index(
     <a href="#states">Browse all states ↓</a></section></aside></div>
     {_context(pending, snapshot.latest_rounds)}
     <section id="states"><h2>States and Federal Capital Territory</h2>
-    <div class="directory">{states}</div></section>{built}"""
+    <div class="directory">{states}</div></section>{built}
+    <script>{_CHAT}</script>"""
     links = [
         ("health.json" if static else "/health", "Health (JSON)"),
         ("pending.json" if static else "/pending", "Pending reviews (JSON)"),
@@ -487,7 +518,7 @@ def build_site(
     states_dir.mkdir(parents=True, exist_ok=True)
     images = out_dir / "images"
     images.mkdir(exist_ok=True)
-    for photo in ("camp.jpg", "patrol.jpg", "quarters.jpg"):
+    for photo in ("camp.jpg", "patrol.jpg", "quarters.jpg", "journalist.png"):
         shutil.copyfile(Path(__file__).with_name("images") / photo, images / photo)
     (out_dir / ".nojekyll").write_text("", encoding="utf-8", newline="\n")
 

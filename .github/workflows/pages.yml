@@ -19,6 +19,7 @@ on:
       - "src/dtm_sentinel/news.json"
       - "src/dtm_sentinel/dashboard.css"
       - "src/dtm_sentinel/filters.js"
+      - "src/dtm_sentinel/chat.js"
       - "src/dtm_sentinel/nigeria.json"
       - "src/dtm_sentinel/images/**"
       - "src/dtm_sentinel/serve.py"
