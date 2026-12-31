@@ -177,6 +177,9 @@ def test_cli_site_builds_committed_public_records(tmp_path: Path) -> None:
     assert "CC BY-SA 4.0" in index
     assert 'id="guide"' in index and 'id="news"' in index
     assert "How to interpret a score" in index
-    assert "Summarize everything" in index and "AI IDP Monitor" in index
+    assert "Summarize everything" not in index and "Reading the figures" not in index
+    summary = index.split('id="brief"')[1].split("</section>")[0]
+    assert "AI IDP Monitor" in summary and "<details" not in summary
+    assert summary.count("<ul>") == 4 and "Round 52" in summary
     for photo in ("camp.jpg", "patrol.jpg", "quarters.jpg"):
         assert (out / "images" / photo).is_file()

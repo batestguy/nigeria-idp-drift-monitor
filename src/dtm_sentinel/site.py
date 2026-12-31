@@ -236,17 +236,33 @@ Civilian Joint Force members patrol in Maiduguri</a> · C. Oduah, Voice of Ameri
 """
 
 
-def _context(pending: list[dict[str, Any]]) -> str:
+def _context(pending: list[dict[str, Any]], rounds: dict[str, Any]) -> str:
     esc = serve._esc
     items = news.load_news()
-    data = brief.evidence(pending, items)
+    data = brief.evidence(pending, items, rounds)
     assisted, parts = brief.interpret(data)
     method = "AI-assisted summary" if assisted else "Rule-based summary"
     reviewed = json.loads(Path(__file__).with_name("reviewed.json").read_text(encoding="utf8"))
     if reviewed["input"] == brief.fingerprint(data) and reviewed["articles"] == items[:3]:
-        parts = reviewed["paragraphs"]
+        parts = reviewed["sections"]
         method = "DeepSeek &middot; Edited summary"
-    paragraphs = "".join(f"<p>{esc(part)}</p>" for part in parts[1:])
+    survey_dates = [
+        f"{name} - Round {row['round']} ({_date(row.get('reporting_date'))})"
+        for name, row in rounds.items()
+        if isinstance(row, dict) and "round" in row
+    ]
+    groups = [
+        ("Latest survey rounds", survey_dates or ["No rounds recorded yet."]),
+        ("Changes awaiting review", parts["changes"]),
+        ("What the numbers mean", parts["meaning"]),
+        ("In the news", parts["news"]),
+    ]
+    sections = "".join(
+        f"<div><h3>{title}</h3><ul>"
+        + "".join(f"<li>{esc(line)}</li>" for line in lines)
+        + "</ul></div>"
+        for title, lines in groups
+    )
     stories = "".join(
         f'<li><small>{esc(item["source"])} · <time datetime="{esc(item["date"])}">'
         f"{_date(item['date'])}</time></small>"
@@ -257,23 +273,15 @@ def _context(pending: list[dict[str, Any]]) -> str:
     return f"""
     <section id="brief">
     <div class="line"><h2>AI IDP Monitor</h2><small>{method}</small></div>
-    <details class="digest"><summary>Summarize everything</summary>
-    <p><strong>{esc(parts[0])}</strong></p>{paragraphs}
+    <div class="digest">{sections}</div>
     <div class="sources"><a href="#queue">Check the figures</a>
     <a href="#news">Read the headlines</a></div>
-    <details><summary>How this summary works</summary>
-    <p>This saved summary uses the full review queue and linked headlines, even when the
-    table is filtered. The edited DeepSeek version appears only while its sources match.
-    For new data, a local model can select a reading tip and headline topics.
-    If unavailable, the page calculates a basic summary from the records.
-    The summary cannot confirm displacement or make review decisions.</p></details></details>
     </section>
     <div class="context">
-    <section id="guide">
+    <section id="guide" aria-label="Survey definitions">
     <img src="images/quarters.jpg" alt="Shelters at a displacement camp in Maiduguri"
          width="1280" height="853" loading="lazy">
     <small>Maiduguri, Borno · 2018 · Ifeatu Nnaobi</small>
-    <h2>Reading the figures</h2>
     <p>Each round counts people recorded as internally displaced. A rise or fall can reflect
     people moving, a change in survey coverage, or both.</p>
     <p>{esc(serve.DISCLAIMER)}</p>
@@ -373,7 +381,6 @@ def _render_index(
     <div class="banner"><h1>Displacement monitor</h1>
     <p class="intro">Unusual changes in the number of internally displaced people in Nigeria.</p>
     <a href="#brief">AI IDP Monitor &darr;</a>
-    <a href="#guide">Reading the figures ↓</a>
     </div>
     {_overview(pending, counts, {name: url(name) for name in all_states})}
     <div class="grid"><section id="queue">
@@ -385,7 +392,7 @@ def _render_index(
     <section id="ranked"><h2>Pending by state</h2>
     <div class="ranked">{ranked or "<p>No pending reviews.</p>"}</div>
     <a href="#states">Browse all states ↓</a></section></aside></div>
-    {_context(pending)}
+    {_context(pending, snapshot.latest_rounds)}
     <section id="states"><h2>States and Federal Capital Territory</h2>
     <div class="directory">{states}</div></section>{built}"""
     links = [

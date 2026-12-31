@@ -102,15 +102,13 @@ details {margin-top:14px}
 .ranked b {color:var(--link);font-size:14px}
 #brief,#states,.context {margin-top:22px}
 .banner a {display:inline-block;color:white;margin-top:10px;text-decoration:underline}
-.banner a + a {margin-left:16px}
 #brief {border-left:4px solid var(--rise)}
-.digest > summary {
-  width:fit-content;margin-top:14px;padding:10px 16px;border-radius:8px;
-  background:var(--plum);color:white;cursor:pointer
-}
-.digest > summary:hover {background:var(--link)}
-#brief p {max-width:95ch;line-height:1.65}
-#brief h2,#brief strong {color:var(--plum)}
+.digest {display:grid;grid-template-columns:1fr 1fr;gap:18px 32px;margin-top:16px}
+.digest > div {border-top:1px solid var(--line);padding-top:6px}
+.digest ul {padding-left:1.2em;margin:0;color:var(--muted)}
+.digest li + li {margin-top:7px}
+.digest li::marker {color:var(--rise)}
+#brief h2,.digest h3 {color:var(--plum)}
 .sources {display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:14px}
 .context {display:grid;grid-template-columns:1fr 1fr;gap:22px}
 #guide {overflow:hidden;padding:0 0 var(--gutter)}
@@ -122,7 +120,7 @@ details {margin-top:14px}
 #news li:last-child {padding-bottom:0}
 #news a {display:block;margin-top:4px;font-size:16px}
 @media(max-width:800px) {
-  .context {grid-template-columns:1fr}
+  .context,.digest {grid-template-columns:1fr}
   nav {flex-wrap:wrap;gap:10px}
 }
 .directory {display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:0 26px;margin-top:12px}

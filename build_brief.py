@@ -66,6 +66,7 @@ def generate(data):
             "dates": sorted({r["reporting_date"] for r in rows if r["reporting_date"]}),
             "declines": sum((r["change"] or 0) < 0 for r in rows),
             "pending": len(rows),
+            "rounds": data["rounds"],
         }
         return {
             "focus": choose(
@@ -115,7 +116,8 @@ def generate(data):
 if __name__ == "__main__":
     engine, model, pending = sys.argv[1:]
     rows = json.loads(Path(pending).read_text(encoding="utf8"))["items"]
-    data = brief.evidence(rows, news.load_news())
+    health = json.loads(Path(pending).with_name("health.json").read_text(encoding="utf8"))
+    data = brief.evidence(rows, news.load_news(), health["latest_rounds"])
     with subprocess.Popen(
         [
             engine,

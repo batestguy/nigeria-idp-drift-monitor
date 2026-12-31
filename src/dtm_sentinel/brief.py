@@ -19,8 +19,11 @@ TOPICS = {
 FOCUS = ("coverage", "timing", "direction")
 
 
-def evidence(rows: list[dict[str, Any]], articles: list[dict[str, str]]) -> dict[str, Any]:
+def evidence(
+    rows: list[dict[str, Any]], articles: list[dict[str, str]], rounds: dict[str, Any]
+) -> dict[str, Any]:
     return {
+        "rounds": rounds,
         "queue": [
             {k: r.get(k) for k in ("area", "state", "change", "reporting_date")} for r in rows
         ],
@@ -53,7 +56,7 @@ def _month(value: Any) -> str:
         return ""
 
 
-def interpret(data: dict[str, Any], path: Path = PLAN) -> tuple[bool, list[str]]:
+def interpret(data: dict[str, Any], path: Path = PLAN) -> tuple[bool, dict[str, list[str]]]:
     try:
         plan = json.loads(path.read_text(encoding="utf8"))
     except (OSError, ValueError):
@@ -73,14 +76,12 @@ def interpret(data: dict[str, Any], path: Path = PLAN) -> tuple[bool, list[str]]
         if changes:
             intro += f" Reported counts rose in {len(up)} and fell in {len(down)}."
     else:
-        intro = (
-            "No reviews are pending. Changes in areas outside survey coverage may go undetected."
-        )
-    parts = [intro]
+        intro = "No reviews are pending."
+    parts = {"changes": [intro], "meaning": [], "news": []}
     for group, label in [(up, "increase"), (down, "decrease")]:
         if group:
             row = max(group, key=lambda r: abs(r["change"]))
-            parts.append(
+            parts["changes"].append(
                 f"The largest pending {label} was in {row['area']}, where the survey recorded "
                 f"{abs(row['change']):,} {'more' if label == 'increase' else 'fewer'} people"
                 f"{_month(row['reporting_date'])} than at the previous count for that area."
@@ -91,14 +92,18 @@ def interpret(data: dict[str, Any], path: Path = PLAN) -> tuple[bool, list[str]]
             "timing": "Compare rounds within each area. Survey dates can differ by state.",
             "direction": "A lower count may reflect fewer people surveyed or people leaving.",
         }
-        parts.append(prompts[plan["focus"] if assisted else "coverage"])
+        parts["meaning"].append(prompts[plan["focus"] if assisted else "coverage"])
+    else:
+        parts["meaning"].append("An empty queue does not rule out changes in unreported areas.")
     if data["headlines"]:
         topics = list(dict.fromkeys(t for t in plan["topics"] if t != "other")) if assisted else []
         if topics:
             names = ", ".join(topics[:-1]) + " and " + topics[-1] if len(topics) > 1 else topics[0]
-            parts.append(
+            parts["news"].append(
                 f"Headlines cover {names}. They cannot explain a survey change on their own."
             )
         else:
-            parts.append("Headlines alone cannot explain a survey change.")
+            parts["news"].append("Headlines alone cannot explain a survey change.")
+    else:
+        parts["news"].append("No recent headlines are available.")
     return assisted, parts

@@ -1,5 +1,5 @@
 {
-  "input": "50680d58f0389a4dbc4cfd2c02acfde0601fb040f130f684cc2afefc51a10ca4",
+  "input": "22fd8c6387f2c9ad12532993c6339d81d58d96e528a0bd96cd3c85016a3b99df",
   "articles": [
     {
       "title": "Christmas: Over 3,000 IDPs Get Relief Materials in Edo",
@@ -20,10 +20,19 @@
       "date": "2026-12-23"
     }
   ],
-  "paragraphs": [
-    "Of the 13 changes awaiting review across 9 states, 6 were increases and 7 were decreases.",
-    "Damaturu in Yobe recorded the largest rise, with 13,187 more people in March 2026. Gusau in Zamfara recorded the largest fall, with 16,424 fewer in February 2026. Each comparison uses the previous available count for that area.",
-    "Survey teams may have reached different communities in each round. These flagged changes alone cannot tell us how many people moved or whether displacement rose or fell across Nigeria.",
-    "December 2026 headlines report relief deliveries in Edo, a missed target for families to return home in Plateau, and plans to rebuild and resettle people there. Those reports came months after the surveys and cannot explain the earlier changes."
-  ]
+  "sections": {
+    "changes": [
+      "Of the 13 changes awaiting review across 9 states, 6 were increases and 7 were decreases.",
+      "Damaturu in Yobe recorded the largest rise, with 13,187 more people in March 2026.",
+      "Gusau in Zamfara recorded the largest fall, with 16,424 fewer people in February 2026."
+    ],
+    "meaning": [
+      "Each change compares an area with its previous available count. Survey teams may have reached different communities in each round.",
+      "These changes alone cannot tell us how many people moved or whether displacement rose or fell across Nigeria."
+    ],
+    "news": [
+      "December 2026 headlines reported relief deliveries in Edo and a missed target for families to return home in Plateau.",
+      "Other coverage described plans to rebuild and resettle people in Plateau. These reports came months after the surveys."
+    ]
+  }
 }

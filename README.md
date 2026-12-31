@@ -139,7 +139,7 @@ Displacement data: International Organization for Migration (IOM), Displacement 
 
 ### AI IDP Monitor
 
-Choose **Summarize everything** to read a shared summary of the full review queue and the three displayed headlines. Filtering the table has no effect on this summary. The site never asks visitors for a key or makes a paid model call.
+The dashboard shows a bullet-point summary of the survey rounds, pending changes, interpretation and news. Every successful round check refreshes the publisher feeds and rebuilds the summary, even when the review queue is unchanged. Twice-daily news checks also continue. Filtering the table has no effect on this summary. The site never asks visitors for a key or makes a paid model call.
 
 The initial DeepSeek Flash draft was edited against the public observations and dated headlines. It is displayed only for the matching evidence in `reviewed.json`. One trial request used 429 input and 211 output tokens. At peak rates of $0.30 and $1.20 per million respectively, the estimated cost is $0.000382, within the $1.50 total trial limit. No recurring DeepSeek requests are configured.
 
