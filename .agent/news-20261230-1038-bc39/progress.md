@@ -1,0 +1,9 @@
+Base 884d466. Five Nigerian publisher feeds reachable in local checks. Downloaded CC BY-SA 4.0 camp photo by Ifeatu Nnaobi from Wikimedia Commons.
+
+Collector delivered on 2026-12-31. `python -m dtm_sentinel.news` fetched RSS from five publishers and wrote three verified displacement headlines dated December 23–26. All three HTTPS article addresses returned HTTP 200 on the publisher domain. The offline loader filters stale and future entries. Refreshes merge fresh entries and preserve the snapshot when all feeds fail.
+
+Four focused pytest checks passed, with a local pytest cache write warning. Ruff lint and format checks passed for the collector and tests. Mypy reported no issues in either file.
+LangGraph and local Qwen produced checked labels. One DeepSeek draft used 429 input and 211 output tokens from public facts. Edited and tied to exact queue and news. Review corrections on previous count and test formatting applied. Focused tests, lint, types and mobile/desktop checks passed.
+7817b7e removes summary controls and guide heading. Brief uses current survey rounds in addition to queue and news. 16 tests, lint, format, types and 4 browser sizes passed. Simulated round 53 left queue unchanged and generated fresh Qwen plan without modifying public data.
+Round update verified live at four widths. Chat uses on-page records without a server. Fixed timing of state directory access after initial follow-up check exposed a mismatch. Browser test exercises disabled sixth question, reload, follow-ups, portrait, escaped input and source links.
+Deployed separate chat service. Review found no blockers. Simulated 170 calls reserved exactly 149 and denied 21. Replay and failure checks passed. Five-turn simulated conversation preserved prior exchanges, reset and rendered untrusted text safely. 16 local tests and lint/types passed.

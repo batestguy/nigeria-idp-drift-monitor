@@ -4,6 +4,8 @@ An MLOps pipeline that watches International Organization for Migration (IOM) Di
 
 **Status:** All 8 stages are built and verified locally (ready for `v1.0.0`). Automated checks, month-end round detection, the static status page, and the container demo are all in place.
 
+**Next phase** ? Follow the [five-step improvement plan](docs/improvement-plan.md), starting with publication rights and reviewer privacy. The [baseline assessment](docs/assessment.md) records the evidence behind the 79/100 score.
+
 **Scope fence**
 - **Not a forecasting model.** The deliverable is a monitored, auditable drift detector. The expected value used inside the alert rule is never published as a prediction.
 - **Not an API client.** The pipeline wraps the official `dtmapi` PyPI package (API v3) and does not reimplement it.
@@ -58,7 +60,7 @@ Requires [uv](https://docs.astral.sh/uv/) (installs Python 3.12 and the locked d
 
 ```
 uv sync                               # create .venv with locked packages
-uv run pytest                         # run all 101 offline tests (no API key needed)
+uv run pytest                         # run the offline test suite (no API key needed)
 uv run dtm-sentinel serve             # read-only web service at http://127.0.0.1:8000
 uv run dtm-sentinel site --out-dir _site   # build offline static HTML/JSON status site
 ```
@@ -112,7 +114,7 @@ To point DTM Sentinel at a different country covered by DTM API v3:
 
 Three GitHub Actions workflows live in `.github/workflows/`:
 
-- **`ci.yml`** runs on every push and pull request to `main`: lint, format check, strict type check, all 101 offline tests, static site build, and a read-only Docker container smoke test.
+- **`ci.yml`** runs on every push and pull request to `main`: lint, format check, strict type check, the offline test suite, static site build, and a read-only Docker container smoke test.
 - **`scheduled-check.yml`** checks for a new DTM round at each month's end (days 28–31 at 06:00 UTC, exiting early unless tomorrow is the 1st) or via manual trigger. Raw data stays in `/tmp`; only small public records are committed back when a new round appears.
 - **`pages.yml`** deploys the static HTML/JSON status site to GitHub Pages when public records change, after a successful round check and twice daily at 05:23 and 17:23 UTC. Each build checks Nigerian publisher feeds and displays up to three displacement headlines from the past 30 days. Recent links are cached between builds. The news panel has no effect on survey data, scores or reviews.
 - For a manual news refresh in a local checkout, run `uv run python -m dtm_sentinel.news` before rebuilding the site. Local builds and the read-only service use the saved headlines offline. Opening an article requires an internet connection.
@@ -132,7 +134,7 @@ One-time GitHub repository setup (**Settings**):
 - **Slow drift and quiet areas:** Gradual multi-round shifts may stay below round-to-round thresholds; areas that stop reporting are listed under **Went quiet** rather than flagged.
 - **Unauthenticated reviewer ID:** The CLI records whatever reviewer ID is supplied; git history is the tamper-evidence layer.
 - **GitHub 60-day inactivity shutdown:** GitHub automatically disables scheduled workflows in public repositories after 60 days without commits. `scheduled-check.yml` includes a built-in keepalive step that pushes an empty commit if the latest commit is older than 45 days. If the workflow is ever disabled anyway, open the **Actions** tab, select **Scheduled Round Check**, and click **Enable workflow**.
-- **Raw data availability:** Raw DTM figures are not republished here; fetch your own copy with a free DTM API key.
+- **Raw data availability:** The full raw datasets stay private. Public reports include selected area counts and changes. The improvement plan tracks publication clearance for these outputs.
 
 Displacement data: International Organization for Migration (IOM), Displacement Tracking Matrix (DTM), <https://dtm.iom.int>. Data accessed through the DTM API.
 
