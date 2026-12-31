@@ -114,7 +114,8 @@ Three GitHub Actions workflows live in `.github/workflows/`:
 
 - **`ci.yml`** runs on every push and pull request to `main`: lint, format check, strict type check, all 101 offline tests, static site build, and a read-only Docker container smoke test.
 - **`scheduled-check.yml`** checks for a new DTM round at each month's end (days 28–31 at 06:00 UTC, exiting early unless tomorrow is the 1st) or via manual trigger. Raw data stays in `/tmp`; only small public records are committed back when a new round appears.
-- **`pages.yml`** deploys the static HTML/JSON status site to GitHub Pages whenever public records change or after a successful scheduled run.
+- **`pages.yml`** deploys the static HTML/JSON status site to GitHub Pages when public records change, after a successful round check and twice daily at 05:23 and 17:23 UTC. Each build checks Nigerian publisher feeds and displays up to three displacement headlines from the past 30 days. Recent links are cached between builds. The news panel has no effect on survey data, scores or reviews.
+- For a manual news refresh in a local checkout, run `uv run python -m dtm_sentinel.news` before rebuilding the site. Local builds and the read-only service use the saved headlines offline. Opening an article requires an internet connection.
 
 One-time GitHub repository setup (**Settings**):
 
@@ -136,10 +137,23 @@ One-time GitHub repository setup (**Settings**):
 Displacement data: International Organization for Migration (IOM), Displacement Tracking Matrix (DTM), <https://dtm.iom.int>. Data accessed through the DTM API.
 
 
+### AI IDP Monitor
+
+Choose **Summarize everything** to read a shared summary of the full review queue and the three displayed headlines. Filtering the table has no effect on this summary. The site never asks visitors for a key or makes a paid model call.
+
+The initial DeepSeek Flash draft was edited against the public observations and dated headlines. It is displayed only for the matching evidence in `reviewed.json`. One trial request used 429 input and 211 output tokens. At peak rates of $0.30 and $1.20 per million respectively, the estimated cost is $0.000382, within the $1.50 total trial limit. No recurring DeepSeek requests are configured.
+
+On new inputs the Pages build can run LangGraph with Qwen3.5-0.8B locally on the build machine. The survey and news readers select a caution and headline topics. A rules-based check limits those choices to known labels and matching headline terms. Python calculates the figures from the queue. The output describes headlines only and cannot confirm an event or attribute a survey change to it. If inference fails or the inputs change, a rule-based summary remains available.
+
+To regenerate the optional plan, build the static site first, then run
+`uv run --with langgraph==1.3.6 python build_brief.py PATH_TO_LLAMA_SERVER PATH_TO_GGUF _site/pending.json`
+and rebuild the site. The Pages workflow pins the runner and model checksums. Only the generated site is published.
+
 ### Dashboard imagery and boundaries
 
 The photographs are historical context. Their licenses are separate from the code license.
 
 - [IDP Camp Maiduguri Borno State Nigeria](https://commons.wikimedia.org/wiki/File:IDP_Camp_Maiduguri_Borno_State_Nigeria.jpg) by Ifeatu Nnaobi (2018), via Wikimedia Commons. The photograph and its cropped, tinted presentation are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- [An IDP Camp Maiduguri Borno State Nigeria](https://commons.wikimedia.org/wiki/File:An_IDP_Camp_Maiduguri_Borno_State_Nigeria.jpg) by Ifeatu Nnaobi (2018), via Wikimedia Commons. The cropped guide photograph is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - [Civilian Joint Force members patrol in Maiduguri](https://commons.wikimedia.org/wiki/File:Civilian_Joint_Force_members_patrol_in_Maiduguri.jpg) by C. Oduah, Voice of America (2016), via Wikimedia Commons. Public domain in the United States. Displayed cropped and faded.
 - [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) public-domain Admin 1 boundaries at 1:10m, simplified for display. Map shading represents pending review counts. It does not measure security risk.

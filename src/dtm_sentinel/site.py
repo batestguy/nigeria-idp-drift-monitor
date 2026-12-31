@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from dtm_sentinel import audit, bronze, serve
+from dtm_sentinel import audit, brief, bronze, news, serve
 
 _REGIONS = json.loads(Path(__file__).with_name("nigeria.json").read_text(encoding="utf8"))
 _CSS = Path(__file__).with_name("dashboard.css").read_text(encoding="utf8")
@@ -149,6 +149,7 @@ def _shell(
 </svg>DTM Sentinel</a>
 <a href="{home}#queue">Review queue</a><a href="{home}#states">States</a>
 <a href="{home}#rounds">Survey rounds</a>
+<a href="{home}#news">News</a>
 <span class="country">Nigeria</span></nav></header>
 <main id="main">
 {body}
@@ -224,13 +225,66 @@ _CREDITS = """
 <p>Historical photographs from Maiduguri provide context only.
 The images are cropped and tinted for display.</p>
 <p><a href="https://commons.wikimedia.org/wiki/File:IDP_Camp_Maiduguri_Borno_State_Nigeria.jpg">
-IDP Camp Maiduguri Borno State Nigeria</a> · Ifeatu Nnaobi, 2018.
-Photo and adapted display licensed under
+IDP Camp Maiduguri Borno State Nigeria</a> and
+<a href="https://commons.wikimedia.org/wiki/File:An_IDP_Camp_Maiduguri_Borno_State_Nigeria.jpg">
+An IDP Camp Maiduguri Borno State Nigeria</a> · Ifeatu Nnaobi, 2018.
+Both photos and their adapted displays are licensed under
 <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
 <p><a href="https://commons.wikimedia.org/wiki/File:Civilian_Joint_Force_members_patrol_in_Maiduguri.jpg">
 Civilian Joint Force members patrol in Maiduguri</a> · C. Oduah, Voice of America,
 2016. Public domain in the United States.</p></details>
 """
+
+
+def _context(pending: list[dict[str, Any]]) -> str:
+    esc = serve._esc
+    items = news.load_news()
+    data = brief.evidence(pending, items)
+    assisted, parts = brief.interpret(data)
+    method = "AI-assisted summary" if assisted else "Rule-based summary"
+    reviewed = json.loads(Path(__file__).with_name("reviewed.json").read_text(encoding="utf8"))
+    if reviewed["input"] == brief.fingerprint(data) and reviewed["articles"] == items[:3]:
+        parts = reviewed["paragraphs"]
+        method = "DeepSeek &middot; Edited summary"
+    paragraphs = "".join(f"<p>{esc(part)}</p>" for part in parts[1:])
+    stories = "".join(
+        f'<li><small>{esc(item["source"])} · <time datetime="{esc(item["date"])}">'
+        f"{_date(item['date'])}</time></small>"
+        f'<a href="{esc(item["url"])}" rel="noreferrer">{esc(item["title"])} ↗</a></li>'
+        for item in items[:3]
+    )
+    headlines = f"<ul>{stories}</ul>" if stories else "<p>No recent headlines available.</p>"
+    return f"""
+    <section id="brief">
+    <div class="line"><h2>AI IDP Monitor</h2><small>{method}</small></div>
+    <details class="digest"><summary>Summarize everything</summary>
+    <p><strong>{esc(parts[0])}</strong></p>{paragraphs}
+    <div class="sources"><a href="#queue">Check the figures</a>
+    <a href="#news">Read the headlines</a></div>
+    <details><summary>How this summary works</summary>
+    <p>This saved summary uses the full review queue and linked headlines, even when the
+    table is filtered. The edited DeepSeek version appears only while its sources match.
+    For new data, a local model can select a reading tip and headline topics.
+    If unavailable, the page calculates a basic summary from the records.
+    The summary cannot confirm displacement or make review decisions.</p></details></details>
+    </section>
+    <div class="context">
+    <section id="guide">
+    <img src="images/quarters.jpg" alt="Shelters at a displacement camp in Maiduguri"
+         width="1280" height="853" loading="lazy">
+    <small>Maiduguri, Borno · 2018 · Ifeatu Nnaobi</small>
+    <h2>Reading the figures</h2>
+    <p>Each round counts people recorded as internally displaced. A rise or fall can reflect
+    people moving, a change in survey coverage, or both.</p>
+    <p>{esc(serve.DISCLAIMER)}</p>
+    <details><summary>How to interpret a score</summary>
+    <p>The score compares a change with the area's usual variation. A positive score means
+    an increase and a negative score means a decrease. The farther from zero, the more
+    unusual the change. For example, −4 is a more unusual change than +2.</p></details>
+    </section>
+    <section id="news"><h2>Displacement news in Nigeria</h2>
+    <p>These reports provide context. They cannot establish why a survey count changed.</p>
+    {headlines}</section></div>"""
 
 
 def _render_index(
@@ -318,6 +372,8 @@ def _render_index(
     body = f"""
     <div class="banner"><h1>Displacement monitor</h1>
     <p class="intro">Unusual changes in the number of internally displaced people in Nigeria.</p>
+    <a href="#brief">AI IDP Monitor &darr;</a>
+    <a href="#guide">Reading the figures ↓</a>
     </div>
     {_overview(pending, counts, {name: url(name) for name in all_states})}
     <div class="grid"><section id="queue">
@@ -329,6 +385,7 @@ def _render_index(
     <section id="ranked"><h2>Pending by state</h2>
     <div class="ranked">{ranked or "<p>No pending reviews.</p>"}</div>
     <a href="#states">Browse all states ↓</a></section></aside></div>
+    {_context(pending)}
     <section id="states"><h2>States and Federal Capital Territory</h2>
     <div class="directory">{states}</div></section>{built}"""
     links = [
@@ -423,7 +480,7 @@ def build_site(
     states_dir.mkdir(parents=True, exist_ok=True)
     images = out_dir / "images"
     images.mkdir(exist_ok=True)
-    for photo in ("camp.jpg", "patrol.jpg"):
+    for photo in ("camp.jpg", "patrol.jpg", "quarters.jpg"):
         shutil.copyfile(Path(__file__).with_name("images") / photo, images / photo)
     (out_dir / ".nojekyll").write_text("", encoding="utf-8", newline="\n")
 

@@ -175,5 +175,8 @@ def test_cli_site_builds_committed_public_records(tmp_path: Path) -> None:
     assert 'aria-label="Yobe · 2 pending"' in index
     assert 'href="states/yobe.html"' in index
     assert "CC BY-SA 4.0" in index
-    for photo in ("camp.jpg", "patrol.jpg"):
+    assert 'id="guide"' in index and 'id="news"' in index
+    assert "How to interpret a score" in index
+    assert "Summarize everything" in index and "AI IDP Monitor" in index
+    for photo in ("camp.jpg", "patrol.jpg", "quarters.jpg"):
         assert (out / "images" / photo).is_file()

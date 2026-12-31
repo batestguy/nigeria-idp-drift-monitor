@@ -100,7 +100,31 @@ details {margin-top:14px}
 .ranked {margin:10px 0 14px}
 .ranked a,.directory a {display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px 0;color:var(--ink);border-bottom:1px solid var(--line)}
 .ranked b {color:var(--link);font-size:14px}
-#states {margin-top:22px}
+#brief,#states,.context {margin-top:22px}
+.banner a {display:inline-block;color:white;margin-top:10px;text-decoration:underline}
+.banner a + a {margin-left:16px}
+#brief {border-left:4px solid var(--rise)}
+.digest > summary {
+  width:fit-content;margin-top:14px;padding:10px 16px;border-radius:8px;
+  background:var(--plum);color:white;cursor:pointer
+}
+.digest > summary:hover {background:var(--link)}
+#brief p {max-width:95ch;line-height:1.65}
+#brief h2,#brief strong {color:var(--plum)}
+.sources {display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:14px}
+.context {display:grid;grid-template-columns:1fr 1fr;gap:22px}
+#guide {overflow:hidden;padding:0 0 var(--gutter)}
+#guide > :not(img) {margin-inline:var(--gutter)}
+#guide img {display:block;width:100%;height:150px;object-fit:cover}
+#guide small {display:block;margin-block:8px 14px}
+#news ul {list-style:none;padding:0;margin:16px 0 0}
+#news li {border-top:1px solid var(--line);padding:14px 0}
+#news li:last-child {padding-bottom:0}
+#news a {display:block;margin-top:4px;font-size:16px}
+@media(max-width:800px) {
+  .context {grid-template-columns:1fr}
+  nav {flex-wrap:wrap;gap:10px}
+}
 .directory {display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:0 26px;margin-top:12px}
 .directory span {color:var(--link)}
 footer {padding:24px 0 40px}

@@ -1,6 +1,8 @@
 name: Deploy Status Page
 
 on:
+  schedule:
+    - cron: "23 5,17 * * *"
   push:
     branches: [main]
     paths:
@@ -9,6 +11,12 @@ on:
       - "state/**"
       - "lineage.json"
       - "src/dtm_sentinel/site.py"
+      - "src/dtm_sentinel/brief.py"
+      - "src/dtm_sentinel/brief.json"
+      - "src/dtm_sentinel/reviewed.json"
+      - "build_brief.py"
+      - "src/dtm_sentinel/news.py"
+      - "src/dtm_sentinel/news.json"
       - "src/dtm_sentinel/dashboard.css"
       - "src/dtm_sentinel/filters.js"
       - "src/dtm_sentinel/nigeria.json"
@@ -50,8 +58,44 @@ jobs:
       - name: Sync locked environment
         run: uv sync --frozen
 
+      - name: Restore recent headlines
+        uses: actions/cache/restore@v4
+        with:
+          path: src/dtm_sentinel/news.json
+          key: headlines-v1-${{ github.run_id }}
+          restore-keys: headlines-v1-
+
+      - name: Refresh Nigerian news
+        run: uv run python -m dtm_sentinel.news
+        continue-on-error: true
+
+      - name: Keep headlines for the next build
+        uses: actions/cache/save@v4
+        with:
+          path: src/dtm_sentinel/news.json
+          key: headlines-v1-${{ github.run_id }}
+
       - name: Build static status site
         run: uv run dtm-sentinel site --out-dir _site
+
+      - name: Prepare AI IDP Monitor with a free local model
+        timeout-minutes: 6
+        continue-on-error: true
+        env:
+          LANGSMITH_TRACING: "false"
+        run: |
+          set -euo pipefail
+          if grep -q "DeepSeek &middot; Edited summary" _site/index.html; then
+            echo "Using the checked summary for unchanged sources."
+            exit 0
+          fi
+          curl -fsSL --retry 2 https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-ubuntu-x64.tar.gz -o runner.tar.gz
+          echo "20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83  runner.tar.gz" | sha256sum -c -
+          tar -xzf runner.tar.gz
+          curl -fsSL --retry 2 https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q4_K_M.gguf -o model.gguf
+          echo "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517  model.gguf" | sha256sum -c -
+          uv run --with langgraph==1.3.6 python build_brief.py ./llama-b13368/llama-server model.gguf _site/pending.json
+          uv run dtm-sentinel site --out-dir _site
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
