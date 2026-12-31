@@ -58,9 +58,11 @@ export default {
           message.content.length > (i % 2 ? 2400 : 400)) return reply(400, {error:'message'});
       messages.push({role, content:message.content});
     }
+    let stage = 'data';
     try {
-      const page = await fetch(dataUrl, {redirect:'error', signal:AbortSignal.timeout(8000)});
-      if (!page.ok) return reply(503, {error:'data'});
+      const page = await fetch(dataUrl, {redirect:'manual', signal:AbortSignal.timeout(8000)});
+      if (!page.ok) return reply(503, {error:'data', status:page.status});
+      stage = 'snapshot';
       const snapshot = await page.json();
       if (!Array.isArray(snapshot.pending) || !snapshot.rounds || !Array.isArray(snapshot.news))
         return reply(503, {error:'data'});
@@ -71,12 +73,14 @@ export default {
       });
       // Peak rates $0.30/M input and $1.20/M output. Cap bytes as well as turns.
       if (new TextEncoder().encode(body).length > 22000) return reply(413, {error:'size'});
+      stage = 'ledger';
       const trial = env.TRIAL.getByName('shared-trial-v1');
       const gate = await trial.reserve(input.session, (messages.length - 1) / 2);
       if (gate !== 'ok') return reply(429, {error:gate});
+      stage = 'provider';
       const upstream = await fetch('https://api.deepseek.com/chat/completions', {
-        method:'POST', redirect:'error', signal:AbortSignal.timeout(30000),
-        headers:{'Content-Type':'application/json', Authorization:'Bearer ' + env.DEEPSEEK_API_KEY},
+        method:'POST', redirect:'manual', signal:AbortSignal.timeout(30000),
+        headers:{'Content-Type':'application/json', Authorization:'Bearer ' + env.DEEPSEEK_API_KEY.trim()},
         body
       });
       if (!upstream.ok) return reply(502, {error:'provider'});
@@ -85,7 +89,7 @@ export default {
       if (typeof text !== 'string' || !text.trim()) return reply(502, {error:'provider'});
       return reply(200, {answer:text.trim().slice(0,2400)});
     } catch {
-      return reply(503, {error:'offline'});
+      return reply(503, {error:stage});
     }
   }
 };
