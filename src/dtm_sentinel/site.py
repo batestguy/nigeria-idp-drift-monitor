@@ -435,6 +435,7 @@ def _render_index(
     <p class="intro">Unusual changes in the number of internally displaced people in Nigeria.</p>
     {_survey_age(snapshot.latest_rounds, datetime.now(UTC).date())}
     <a href="#brief">AI IDP Monitor &darr;</a>
+    {'<a href="demo/index.html">Watch the demo (3 minutes)</a>' if static else ""}
     </div>
     {_overview(pending, counts, {name: url(name) for name in all_states})}
     <div class="grid"><section id="queue">
@@ -542,6 +543,7 @@ def build_site(
     images.mkdir(exist_ok=True)
     for photo in ("camp.jpg", "patrol.jpg", "quarters.jpg", "journalist.png"):
         shutil.copyfile(Path(__file__).with_name("images") / photo, images / photo)
+    shutil.copytree(Path(__file__).with_name("demo"), out_dir / "demo", dirs_exist_ok=True)
     (out_dir / ".nojekyll").write_text("", encoding="utf-8", newline="\n")
 
     available = [
