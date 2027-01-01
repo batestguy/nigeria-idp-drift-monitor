@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo · DTM Sentinel</title>
+<meta name="description" content="A three-minute captioned tour of DTM Sentinel, which notices unusual changes in Nigerian displacement survey figures.">
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5fa;color:#241c37;font:17px/1.6 "Segoe UI",system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:28px 20px 60px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.15;letter-spacing:-.02em;margin:18px 0 8px}
+h2{margin:36px 0 6px}h3{margin:22px 0 2px;font-size:18px}p{margin:6px 0;max-width:70ch}
+a{color:#6734a6}video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:14px;background:#301451;margin:22px 0}
+a:focus-visible,video:focus-visible{outline:3px solid #6734a6;outline-offset:3px}
+.credits{color:#625a71;font-size:15px}
+</style>
+</head>
+<body>
+<main>
+<a href="../index.html">&larr; Dashboard</a>
+<h1>The change a total can hide</h1>
+<p>A three-minute tour: what DTM Sentinel does, why it matters and where its limits are. Captions are on screen and there is no spoken narration, only music.</p>
+<video controls preload="metadata" poster="poster.jpg" aria-describedby="transcript">
+<source src="demo.mp4" type="video/mp4">
+Your browser cannot play this video. <a href="demo.mp4">Download it</a> or read the transcript below.
+</video>
+<p><a href="../index.html">Open the live dashboard</a> · <a href="https://github.com/batestguy/nigeria-idp-drift-monitor/blob/main/docs/user-test.md">Try the ten-minute test</a> · <a href="https://github.com/batestguy/nigeria-idp-drift-monitor">See the code</a></p>
+<section id="transcript"><h2>Transcript</h2>
+<h3>Why it matters</h3>
+<p>In March 2026, about 2.4 million displaced people were counted in North-East Nigeria. That is one and a half percent more than in the survey before. It looks calm. Now look at one place. In Gombi, the count rose by eighty percent. The total hid it. And help is not delivered to a total. It is delivered to places like Gombi.</p>
+<h3>What it does</h3>
+<p>DTM Sentinel is built to notice that. It reads each new survey round from the International Organization for Migration, and asks one question of every area. Is this change unusual, for this place? In the latest two rounds it checked 306 state and local totals, and raised 13 alerts. That is a list a person can actually work through. The public page shows where the alerts are, and how large each change is.</p>
+<h3>How it decides</h3>
+<p>Why not just look for the biggest changes? Because big places nearly always have them. So each area is judged against its own history. The same rise can be ordinary in one place, and a warning in another. Over the last eight North-East rounds, nine in ten of the biggest changes were in the larger half of areas. With this rule, it was about two in three. Smaller communities get a fairer look.</p>
+<h3>Why a person reviews each alert</h3>
+<p>But an alert is a question, not a finding. In Gombi, the number of survey sites also went from 22 to 31. Did more people arrive, or did the survey reach more of them? No formula can settle that. So a person decides. The decision joins a public record that is only ever added to, and the reviewer&rsquo;s name stays private.</p>
+<h3>What keeps it trustworthy</h3>
+<p>Behind the page is a system built to be checked. Data that is incomplete or inconsistent stops the run. Every dataset, rule and model has a recorded version. And if the approved model cannot be rebuilt exactly, the system does not guess. It stops. This was tested on an empty machine. It rebuilt the model, repeated all 13 alerts, and rolled back to the version before.</p>
+<h3>Asking questions</h3>
+<p>Not everyone reads tables. So Amina, an AI assistant, answers questions in plain words. Ask her whether an attack caused the rise in Gombi, and she will not pretend to know. Saying what the data cannot show matters as much as saying what it can.</p>
+<h3>What it does not claim</h3>
+<p>So, the limits. The surveys are months old. Nobody has yet measured how often the alerts are right. And this is an independent project, not an IOM product. That is why people who know these places are being invited to test it.</p>
+<h3>The wider idea</h3>
+<p>The idea reaches beyond displacement. Disease reports. Food prices. School attendance. Wherever numbers steer decisions, someone should notice what changed, ask why, and leave a trail. Take a look, and say where it falls short.</p>
+</section>
+<section class="credits"><h2>Sources and credits</h2>
+<p>North-East and Gombi figures: IOM DTM, <a href="https://data.humdata.org/dataset/nigeria-site-assessment-data">Nigeria Site Assessment data</a>, rounds 51 and 52, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>. Percentages, scores and alerts were calculated by this project. IOM has not reviewed or endorsed them. The chart of two places is an invented example.</p>
+<p>The recovery test and Amina&rsquo;s answer are from 1 January 2027. Figures in the video do not update when a new survey arrives.</p>
+<p>State map: <a href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth</a>, public domain.</p>
+<p>Music: &ldquo;Danse Morialta&rdquo; by Kevin MacLeod (<a href="https://incompetech.com">incompetech.com</a>), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, shortened with fades.</p>
+</section>
+</main>
+</body>
+</html>

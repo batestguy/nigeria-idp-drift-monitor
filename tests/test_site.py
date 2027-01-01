@@ -265,3 +265,8 @@ def test_cli_site_builds_committed_public_records(tmp_path: Path) -> None:
     assert "review_command" not in chat_data and "notes" not in chat_data
     for photo in ("camp.jpg", "patrol.jpg", "quarters.jpg", "journalist.png"):
         assert (out / "images" / photo).is_file()
+    assert 'href="demo/index.html"' in index
+    demo = (out / "demo" / "index.html").read_text(encoding="utf-8")
+    assert "Transcript" in demo and "Kevin MacLeod" in demo
+    for name in ("demo.mp4", "poster.jpg"):
+        assert name in demo and (out / "demo" / name).stat().st_size < 5_000_000
