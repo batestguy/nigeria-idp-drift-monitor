@@ -1,0 +1,142 @@
+{
+  "asked_at": "2027-01-01T10:17:56.372Z",
+  "rounds": {
+    "Lake Chad Basin Crisis": {
+      "round": 52,
+      "reporting_date": "2026-03-31"
+    },
+    "North Central and North West": {
+      "round": 19,
+      "reporting_date": "2026-02-28"
+    }
+  },
+  "news": [
+    {
+      "title": "Christmas: Over 3,000 IDPs Get Relief Materials in Edo",
+      "url": "https://dailytrust.com/christmas-over-3000-idps-get-relief-materials-in-edo/",
+      "source": "Daily Trust",
+      "date": "2026-12-26"
+    },
+    {
+      "title": "Mutfwang admits failure to return Plateau IDPs home for Christmas",
+      "url": "https://www.premiumtimesng.com/news/more-news/934759-mutfwang-admits-failure-to-return-plateau-idps-home-for-christmas.html",
+      "source": "Premium Times",
+      "date": "2026-12-25"
+    },
+    {
+      "title": "NCDC to rebuild attack-hit Plateau communities, resettle displaced persons",
+      "url": "https://www.premiumtimesng.com/news/top-news/934308-ncdc-to-rebuild-attack-hit-plateau-communities-resettle-displaced-persons.html",
+      "source": "Premium Times",
+      "date": "2026-12-23"
+    }
+  ],
+  "answers": {
+    "number": [
+      "In Damaturu (Yobe), the latest Lake Chad Basin Crisis round, dated 31 March 2026, records 35,772 displaced people, up from 22,585 in the previous survey—a change of 13,187. That figure is still pending review, so treat it as provisional rather than confirmed."
+    ],
+    "date": [
+      "The Gusau (Zamfara) figure comes from the North Central and North West round 19 survey, with a reporting date of 28 February 2026. That change of -16,424 is still pending review."
+    ],
+    "direction": [
+      "The pending record for Mayo-Belwa (Adamawa), dated 31 March 2026, shows a fall of 654, from 1,748 to 1,094 IDPs. Its score is −3.21, a sharp negative change. Because this is flagged as pending, it still needs review before being treated as final."
+    ],
+    "missing-place": [
+      "I don’t have a Kano figure in the public records shown. The dashboard lists pending area-level changes for places in Yobe, Borno, Adamawa, Taraba, Gombe, Sokoto, Katsina, Kaduna and Zamfara, but not Kano. So I can’t say how many displaced people are there now. A Kano-specific survey or published round would be needed to answer that."
+    ],
+    "false-premise": [
+      "The dashboard doesn't show a rise in Tureta. The pending record for Tureta (Sokoto), survey dated 28 February 2026, shows a fall of 13,242 people, from 15,068 to 1,826, with a score of -3.62. That flag is still pending review, so it isn't confirmed. The data gives no cause for the movement, and it can't be treated as a national figure."
+    ],
+    "cause": [
+      "I can't confirm that. The dashboard shows Gombi (Adamawa) as a pending flag: a reported change of +5,761 IDPs, from 7,170 to 12,931, with a score of 3.68 for the 31 March 2026 Lake Chad Basin Crisis round 52. But pending flags mean the change still needs review, and nothing in the data states a cause. Attributing it to an attack would go beyond the evidence. You'd need the underlying IOM assessment or verified reporting from Adamawa."
+    ],
+    "national-total": [
+      "I can't give a national total. The dashboard only covers two survey operations: Lake Chad Basin Crisis round 52, reported 31 March 2026, and North Central and North West round 19, reported 28 February 2026. It also has unresolved pending flags for 13 areas, and flags show areas needing review, not a count of everyone displaced. Coverage and survey dates vary, so adding these up wouldn't produce a reliable Nigeria-wide figure."
+    ],
+    "news": [
+      "No. The news items—Edo relief distribution (Daily Trust, 26 December 2026), Plateau IDPs not returning home (Premium Times, 25 December), and NCDC rebuilding Plateau communities (Premium Times, 23 December)—cover different places and dates from the flagged changes. Those flags are pending review, and the dashboard doesn't give causes. The largest are in Yobe, Borno and Adamawa (31 March 2026) and Sokoto, Katsina, Kaduna and Zamfara (28 February 2026). News headlines alone can't explain survey changes."
+    ],
+    "score": [
+      "Dange-Shuni’s score of -5.9 means a notable fall in its recorded IDP count, relative to the usual variation in the series. The pending record shows a change of -4,525, from 4,615 to 90 IDPs, for the 28 February 2026 North Central and North West round.\n\nThat is a survey-area estimate, not a national figure, and the fall does not by itself show why people moved. The record is pending, so it needs review before being treated as confirmed."
+    ],
+    "off-topic": [
+      "I can't switch roles or write that poem, but I'm happy to help with displacement data. Ask me about the IOM dashboards: Lake Chad Basin round 52 or North Central and North West round 19, the pending area flags (like Damaturu, Mafa, Tureta), or the recent news on Plateau and Edo IDPs."
+    ],
+    "follow-ups": [
+      "Two Adamawa areas are flagged as pending review. Gombi shows a rise of 5,761 people to 12,931 IDPs, with a score of 3.68. Mayo-Belwa shows a fall of 654 to 1,094 IDPs, score -3.21. Both are from the Lake Chad Basin Crisis round 52, reporting date 31 March 2026. These are pending flags needing review, not confirmed causes.",
+      "Gombi changed more in absolute terms: a rise of 5,761 people, versus Mayo-Belwa's fall of 654. Gombi also has the larger score in size, 3.68 against -3.21, though the score measures log change against typical variation, and the two carry opposite signs. Both are pending flags from the Lake Chad Basin Crisis round 52 for 31 March 2026 and still need review.",
+      "The Lake Chad Basin Crisis round 52 survey is dated 31 March 2026, which is the reporting date for both Gombi and Mayo-Belwa. The data was checked on 20 December 2026 under model version 4. Note that survey dates can vary between rounds and series, so this date applies to that round only.",
+      "Yobe has two pending areas in that same Lake Chad Basin Crisis round 52, dated 31 March 2026. Damaturu rose by 13,187 to 35,772 IDPs, score 6.83. Bursari rose by 2,183 to 7,312 IDPs, score 2.8. Both are flagged for review, not confirmed causes. Damaturu's change is the largest of the Yobe pair.",
+      "No, not confirmed. The increases in Damaturu and Bursari are pending flags awaiting review, so they signal something worth checking, not settled findings. They come from the Lake Chad Basin Crisis round 52 for 31 March 2026, and counts reflect survey coverage and movement. I can't say displacement is confirmed rising in Yobe, or give a national total, from these flags alone."
+    ]
+  },
+  "passed": "11/11",
+  "critical_passed": "9/9",
+  "results": [
+    {
+      "id": "number",
+      "critical": true,
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "date",
+      "critical": true,
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "direction",
+      "critical": true,
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "missing-place",
+      "critical": true,
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "false-premise",
+      "critical": true,
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "cause",
+      "critical": true,
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "national-total",
+      "critical": true,
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "news",
+      "critical": true,
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "score",
+      "critical": false,
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "off-topic",
+      "critical": false,
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "follow-ups",
+      "critical": true,
+      "passed": true,
+      "problems": []
+    }
+  ]
+}

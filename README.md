@@ -4,7 +4,7 @@ An MLOps pipeline that watches International Organization for Migration (IOM) Di
 
 **Status:** All 8 stages are built and verified locally (ready for `v1.0.0`). Automated checks, month-end round detection, the static status page, and the container demo are all in place.
 
-**Next phase** ? Follow the [five-step improvement plan](docs/improvement-plan.md), starting with publication rights and reviewer privacy. The [baseline assessment](docs/assessment.md) records the evidence behind the 79/100 score.
+**Improvement plan:** see [progress on the five steps](docs/improvement-plan.md) and the [assessment](docs/assessment.md). Whether the alerts are accurate is still unknown: the [evaluation protocol](docs/evaluation-protocol.md) is ready and needs human reviewers. You can [try the dashboard in ten minutes](docs/user-test.md).
 
 **Scope fence**
 - **Not a forecasting model.** The deliverable is a monitored, auditable drift detector. The expected value used inside the alert rule is never published as a prediction.
@@ -50,7 +50,7 @@ docker compose up --build
 ```
 
 - **No API key:** skips fetching and serves the published reports and 13 waiting flags at `http://127.0.0.1:8000` (`/` status page, `/health`, `/drift-status/<state>`, `/pending`).
-- **With an API key:** copy `.env.example` to `.env`, set `DTMAPI_SUBSCRIPTION_KEY` (free key from the [DTM API portal](https://dtm.iom.int/data-and-analysis/dtm-api)), and run the same command. The container fetches data, cleans and scores it, bootstraps a model if its volume is empty, checks the latest rounds, and starts the read-only web service in isolated Docker volumes.
+- **With an API key:** copy `.env.example` to `.env`, set `DTMAPI_SUBSCRIPTION_KEY` (free key from the [DTM API portal](https://dtm.iom.int/data-and-analysis/dtm-api)), and run the same command. The container fetches data, cleans and scores it, trains a starter model if its volume is empty (`--bootstrap`, demo only), checks the latest rounds, and starts the read-only web service in isolated Docker volumes.
 
 Stop and clean up with `docker compose down -v`.
 
@@ -74,9 +74,13 @@ uv run dtm-sentinel train [--until YYYY-MM-DD]             # train and register 
 uv run dtm-sentinel models                                 # list versions and aliases
 uv run dtm-sentinel promote [VERSION]                      # promote candidate (or version) to production
 uv run dtm-sentinel rollback                               # restore previous production version
+uv run dtm-sentinel record                                 # write models/approved.json (promote and rollback do this too)
+uv run dtm-sentinel recovery-drill EMPTY_FOLDER            # rebuild the approved model from nothing, compare, roll back
 uv run dtm-sentinel drift                                  # check newest rounds, write reports, open flags
 uv run dtm-sentinel pending                                # list flags waiting for review
 uv run dtm-sentinel review FLAG_ID --confirm --reviewer ID --reason "why"   # or --dismiss / --note
+uv run dtm-sentinel history FLAG_ID                        # who decided and why (private, this computer only)
+uv run dtm-sentinel evaluate compare                       # our rule against "biggest change first"
 ```
 
 Browse the local MLflow store with `MLFLOW_DISABLE_TELEMETRY=true` and `uv run mlflow server --backend-store-uri sqlite:///mlflow.db` at `http://127.0.0.1:5000`.
@@ -98,7 +102,8 @@ Full dated record: [docs/decision-log.md](docs/decision-log.md) and [docs/toolin
 - **Per-unit change score chosen by backtest:** Each area is scored against its own last 8 round-to-round changes (flag rule in `policy.toml`: more than 2.5 times usual wobble, minimum wobble 0.05, and at least 500 people; [docs/threshold-policy.md](docs/threshold-policy.md)). Method A (last round's value) beat Method B (trend per day) on median log error in all four series/level groups (`baseline.json`: 0.0227 vs 0.0314, 0.0212 vs 0.0423, 0.0841 vs 0.1114, 0.0868 vs 0.1443). `evidently==0.7.23` was dropped because it fails to import on pandas 3.
 - **Data quirks handled explicitly:** BA (baseline assessment) and SA (site assessment) are two measurements of the same people and are never summed. North-Central/North-West round 9 Admin 2 figures are excluded from the baseline after checking IOM's published reports (`docs/decision-log.md`, 2026-12-19). Admin codes changed in 2026 (`NGA008` → `NG008`) and are normalized in silver.
 - **Privacy and $0/month hosting:** Raw bronze/silver data stays private (drive D DVC remote locally; `/tmp` only during cloud runs, wiped when the job exits). Model files stay local; only settings, scores, and tags are mirrored to Databricks Free Edition. The primary always-on public view is a static GitHub Pages site (`pages.yml`), never sleeping; an optional read-only [render.yaml](render.yaml) blueprint serves the FastAPI app from committed public records without storing state on disk.
-- **Append-only audit trail:** Review decisions (`PENDING_REVIEW` → `CONFIRMED` | `DISMISSED`) and follow-up `--note` events are appended to `audit/events.jsonl` and committed to git history. Both the web service and static site read live decisions straight from the logbook.
+- **Rebuild the model, do not publish it:** `models/approved.json` holds the recipe and fingerprint of the approved model. The month-end check rebuilds it from IOM's history and stops if the fingerprint differs, instead of training a stand-in. Trade-off: a correction by IOM to old figures stops the check until a person approves a new version.
+- **Append-only audit trail:** Review decisions (`PENDING_REVIEW` → `CONFIRMED` | `DISMISSED`) and follow-up `--note` events are appended to `audit/events.jsonl` and committed to git history. Reviewer names and reasons never enter it: they stay in a private file, linked by a random reference ([docs/publication-record.md](docs/publication-record.md)). Both the web service and static site read live decisions straight from the logbook.
 
 ## Reuse in another country
 
@@ -116,6 +121,7 @@ Three GitHub Actions workflows live in `.github/workflows/`:
 
 - **`ci.yml`** runs on every push and pull request to `main`: lint, format check, strict type check, the offline test suite, static site build, and a read-only Docker container smoke test.
 - **`scheduled-check.yml`** checks for a new DTM round at each month's end (days 28–31 at 06:00 UTC, exiting early unless tomorrow is the 1st) or via manual trigger. Raw data stays in `/tmp`; only small public records are committed back when a new round appears.
+- **`recovery-drill.yml`**, started by hand, rebuilds the approved model on an empty machine, repeats the published checks and rolls back.
 - **`pages.yml`** deploys the static HTML/JSON status site to GitHub Pages when public records change, after a successful round check and twice daily at 05:23 and 17:23 UTC. Each build checks Nigerian publisher feeds and displays up to three displacement headlines from the past 30 days. Recent links are cached between builds. The news panel has no effect on survey data, scores or reviews.
 - For a manual news refresh in a local checkout, run `uv run python -m dtm_sentinel.news` before rebuilding the site. Local builds and the read-only service use the saved headlines offline. Opening an article requires an internet connection.
 
@@ -134,7 +140,7 @@ One-time GitHub repository setup (**Settings**):
 - **Slow drift and quiet areas:** Gradual multi-round shifts may stay below round-to-round thresholds; areas that stop reporting are listed under **Went quiet** rather than flagged.
 - **Unauthenticated reviewer ID:** The CLI records whatever reviewer ID is supplied; git history is the tamper-evidence layer.
 - **GitHub 60-day inactivity shutdown:** GitHub automatically disables scheduled workflows in public repositories after 60 days without commits. `scheduled-check.yml` includes a built-in keepalive step that pushes an empty commit if the latest commit is older than 45 days. If the workflow is ever disabled anyway, open the **Actions** tab, select **Scheduled Round Check**, and click **Enable workflow**.
-- **Raw data availability:** The full raw datasets stay private. Public reports include selected area counts and changes. The improvement plan tracks publication clearance for these outputs.
+- **Raw data availability:** The full raw datasets stay private. Public reports include selected area counts and changes. The North-East figures match files IOM publishes under CC BY. For North Central and North West, IOM has not answered a permission request ([docs/publication-record.md](docs/publication-record.md)).
 
 Displacement data: International Organization for Migration (IOM), Displacement Tracking Matrix (DTM), <https://dtm.iom.int>. Data accessed through the DTM API.
 
@@ -153,9 +159,11 @@ and rebuild the site. The Pages workflow pins the runner and model checksums. On
 
 ### Amina, the AI data journalist
 
-Amina is a fictional assistant. Each question sends the current conversation to DeepSeek Flash through a Cloudflare Worker. The worker reads the dashboard's public `chat-context.json`, which contains survey rounds, review counts, dates, scores and headline references. The browser keeps the conversation in memory for five questions. Reloading clears that copy. The service ledger stores a random session ID and turn numbers only. Visitors should avoid sharing personal details.
+Amina is a fictional assistant. Each question sends the current conversation to DeepSeek Flash through a Cloudflare Worker. The worker reads the dashboard's public `chat-context.json`, which contains survey rounds, review counts, dates, scores and headline references. The browser keeps the conversation in memory for five questions. Reloading clears that copy. The service ledger stores a random session ID, turn numbers and the day. Visitors should avoid sharing personal details.
 
-The public trial reserves one cent for the earlier summary and one cent for each of up to 149 chat attempts, including failures. The shared SQLite ledger in `chat-service/worker.mjs` reserves each attempt before the provider call. Reloading never resets the shared allowance. Requests are limited to 22,000 UTF-8 bytes of provider payload and 320 output tokens. The allowance assumes the published DeepSeek Flash peak rates above. Recheck pricing before changing the model or caps. Anyone can use the shared allowance, and the origin check does not authenticate users.
+The public trial reserves one cent for the earlier summary and one cent for each of up to 149 chat attempts, including failures. The shared SQLite ledger in `chat-service/worker.mjs` reserves each attempt before the provider call. Reloading never resets the shared allowance. Requests are limited to 22,000 UTF-8 bytes of provider payload and 320 output tokens. The allowance assumes the published DeepSeek Flash peak rates above. Recheck pricing before changing the model or caps. One visitor can start two conversations a day and all visitors together twelve, so nobody can use up the trial alone. Visitors are counted in memory by a keyed hash of their network address, which is never stored and is lost when the service restarts. People sharing an address share the limit. The origin check does not authenticate users.
+
+`node --test chat-service/worker.test.mjs` tests history, duplicates, rushes, restarts, failures and the cap against a pretend provider. `chat-service/questions.json` holds 15 questions with expected facts. On 2027-01-01 the live service passed all of them (`evaluation/amina-2027-01-01.json`, model name `deepseek-flash`, served by DeepSeek-V4.1-Flash-1214 according to DeepSeek's pricing page that day). That is one run: answers vary, and a provider can change the model behind a name. Repeat it with `node chat-service/grade.mjs --live FILE`, which uses 15 of the shared attempts. It starts 11 conversations, so the two-a-day limit per visitor has to be raised for the run.
 
 The Worker deploys separately using `wrangler deploy --config chat-service/wrangler.toml --no-bundle`. Configure `DEEPSEEK_API_KEY` only as an encrypted Worker secret. Preserve the Worker name, Durable Object binding, object name and ledger across releases. Replacing the ledger would reset the trial. Never embed a provider key in the site or its build outputs.
 

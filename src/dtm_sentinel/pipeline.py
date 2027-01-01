@@ -2,7 +2,11 @@
 
 Seeds committed public outputs into a separate writable folder when needed, skips live fetching
 when no DTM API key is set, and otherwise runs:
-ingest -> silver -> baseline -> bootstrap model (if none exists yet) -> drift.
+ingest -> silver -> baseline -> production model -> drift.
+
+With an empty model store the production model is rebuilt from `models/approved.json` and must
+match it exactly (`approved.py`). Training a brand-new starter model is a separate, explicit
+choice (`bootstrap=True`), meant for a first setup or a demo, never for recovery.
 """
 
 import os
@@ -16,7 +20,7 @@ from pathlib import Path
 import pandas as pd
 from dotenv import load_dotenv
 
-from dtm_sentinel import baseline, contract, drift, rounds, silver, train
+from dtm_sentinel import approved, baseline, contract, drift, rounds, silver, train
 from dtm_sentinel.ingest import ingest
 from dtm_sentinel.source import DtMSource, Source
 
@@ -57,9 +61,9 @@ def _bootstrap_cutoff(silver_dir: Path) -> date | None:
 
 
 def _ensure_production_model(
-    mlflow_dir: Path, silver_dir: Path, policy_path: Path
+    mlflow_dir: Path, silver_dir: Path, policy_path: Path, record_path: Path, bootstrap: bool
 ) -> tuple[object, str, str, str | None]:
-    """Load the production model, or train and promote one if this MLflow store is empty."""
+    """Load the production model; in an empty store, rebuild the approved one or stop."""
     mlflow_dir.mkdir(parents=True, exist_ok=True)
     train.connect(mlflow_dir)
     try:
@@ -67,6 +71,18 @@ def _ensure_production_model(
         return model, version, until, None
     except drift.DriftError:
         pass
+
+    if not bootstrap:
+        record = approved.read(record_path)
+        if record is None:
+            raise train.ModelError(
+                f"no model is in production and there is no {record_path} to rebuild it from; "
+                "use --bootstrap only for a first setup or a demo"
+            )
+        approved.restore(record, silver_dir, policy_path)
+        model, version, until = drift.production()
+        print(f"Rebuilt approved model version {version}; its fingerprint matches the record.")
+        return model, version, until, None
 
     made_from = {
         "source": "pipeline-bootstrap",
@@ -92,6 +108,8 @@ def run_pipeline(
     source: Source | None = None,
     *,
     only_if_new_round: bool = False,
+    record_path: Path = approved.RECORD,
+    bootstrap: bool = False,
 ) -> PipelineResult:
     """Run the full pipeline end to end, or skip fetching cleanly when no API key is set."""
     _seed_outputs(outputs_dir, seed_dir)
@@ -139,9 +157,11 @@ def run_pipeline(
     baseline.build(silver_dir, gold_dir, policy_path, baseline_report)
 
     model, version, until, bootstrapped = _ensure_production_model(
-        mlflow_dir, silver_dir, policy_path
+        mlflow_dir, silver_dir, policy_path, record_path, bootstrap
     )
-    reports = drift.check(gold_dir, model, version, until, reports_dir, log_path)
+    record = None if bootstrapped else approved.read(record_path)
+    made_with = approved.made_with(version, record, lineage_path)
+    reports = drift.check(gold_dir, model, version, until, reports_dir, log_path, made_with)
     flags_opened = sum(len(r.opened) for r in reports)
     if bootstrapped is not None:
         print(f"Bootstrapped and promoted model version {bootstrapped} (data up to {until}).")

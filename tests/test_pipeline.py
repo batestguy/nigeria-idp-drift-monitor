@@ -126,6 +126,7 @@ def test_pipeline_runs_end_to_end_and_is_idempotent_on_rerun(
         mlflow_dir=mlflow_dir,
         policy_path=POLICY,
         source=source,
+        bootstrap=True,
     )
     assert first.skipped_ingest is False
     assert first.checked_only is False
@@ -148,6 +149,7 @@ def test_pipeline_runs_end_to_end_and_is_idempotent_on_rerun(
         mlflow_dir=mlflow_dir,
         policy_path=POLICY,
         source=source,
+        bootstrap=True,
     )
     assert second.skipped_ingest is False
     assert second.checked_only is True
@@ -197,6 +199,7 @@ def test_pipeline_only_if_new_round_exits_early_without_bronze_and_runs_when_new
         policy_path=POLICY,
         source=new_source,
         only_if_new_round=True,
+        bootstrap=True,
     )
     assert updated.checked_only is False
     assert updated.reports_checked == 1

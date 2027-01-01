@@ -41,6 +41,16 @@ jobs:
       - name: Run offline tests
         run: uv run pytest
 
+      - name: Install Node for the chat service tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run offline chat tests
+        run: |
+          node --test chat-service/worker.test.mjs
+          node chat-service/grade.mjs evaluation/amina-2027-01-01.json
+
       - name: Build static status site
         run: uv run dtm-sentinel site --out-dir _site
 

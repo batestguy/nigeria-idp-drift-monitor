@@ -1,0 +1,22 @@
+{
+  "checked_at": "2027-01-01T10:27:07Z",
+  "dataset": "https://data.humdata.org/dataset/nigeria-site-assessment-data",
+  "publisher": "International Organization for Migration (IOM)",
+  "licence": "Creative Commons Attribution International (CC BY)",
+  "rounds": [
+    {
+      "round": 51,
+      "file": "https://data.humdata.org/dataset/d07c4df4-ce77-4f80-ae81-eb3db59e102f/resource/6973475c-c674-4186-9426-b02fc3b9d1d0/download/nigeria-r51-needs-monitoring-for-publishing.xlsx",
+      "sha256": "80a5985b067e64bd965d885c933db059a9d673ad0597da0f1eeef662fffb26fc",
+      "areas": 107,
+      "areas_identical": 107
+    },
+    {
+      "round": 52,
+      "file": "https://data.humdata.org/dataset/d07c4df4-ce77-4f80-ae81-eb3db59e102f/resource/7be64610-4845-48ba-94c8-9ca26c6f9f46/download/dtm-r52-dataset-fv_for-publication.xlsx",
+      "sha256": "bd6b1c5255269b2fabf60ee57f6c373f44eff407e44dcee2d2b421d72f1e08c0",
+      "areas": 107,
+      "areas_identical": 107
+    }
+  ]
+}

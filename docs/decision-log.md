@@ -2,6 +2,19 @@
 
 Short, dated record of project decisions that are not tool choices. Tool choices and their sources are in `docs/tooling-decisions.md`. Newest first.
 
+## 2027-01-01: improvement plan, steps 1 to 5
+
+**Owner's decisions.** Keep publishing both survey series although IOM has not replied (requests sent 2026-12-19 and 2026-12-20). Carry out the rest of the improvement plan and invite outside testers by email.
+
+**What was found.** IOM publishes the North-East site assessment, round 52 included, under CC BY on the Humanitarian Data Exchange. Our local figures match it exactly (107 of 107 areas, rounds 51 and 52). The North Central and North West files carry restrictive terms, so that series still rests on the owner's decision alone. See `docs/publication-record.md`.
+
+**Design choices.**
+- **Reviewer names and reasons move to a private file.** The public logbook keeps the decision, the time and a random reference. Alternative: hide names only on the website. Rejected, because the logbook itself is public. The cost is a file that exists on one computer.
+- **The approved model is rebuilt, not stored online.** Alternatives: a private repository, or an encrypted copy in this one. Both would send the model file off the owner's machine and add a secret to look after. Training takes seconds and the runner already fetches the full history, so a public recipe and fingerprint are enough. If anything differs, the run stops. Until now the month-end job trained and promoted a stand-in by itself.
+- **The backtest states its expected figure** instead of working it back from the error, which missed falls to zero. No stored area has a zero, so `baseline.json` is unchanged.
+- **Limits for Amina are per conversation start,** so nobody is cut off midway: two a day per visitor, twelve a day in total, 149 attempts for the lifetime of the trial (unchanged).
+- **No flags were reviewed by the AI assistant.** The 13 open flags wait for a person.
+
 ## 2026-12-27: stage 8 publication polish, walkthrough, license, and Render blueprint
 
 **What was added.**

@@ -47,6 +47,7 @@ class RoundReport:
     warnings: list[str] = field(default_factory=list)
     opened: list[str] = field(default_factory=list)
     still_pending: list[str] = field(default_factory=list)
+    made_with: dict[str, Any] = field(default_factory=dict)
 
 
 def alert_id(operation: str, rnd: int, level: int, code: str) -> str:
@@ -60,6 +61,7 @@ def check(
     data_until: str,
     reports_dir: Path = Path("reports"),
     log: Path = audit.LOG,
+    made_with: dict[str, Any] | None = None,
 ) -> list[RoundReport]:
     """Score the newest round of every series, write its report and open new flags."""
     features, reference = _read(gold_dir, "features"), _read(gold_dir, "reference")
@@ -68,6 +70,7 @@ def check(
     for operation, rows in features.groupby("operation", sort=True):
         report = _check_round(str(operation), rows, reference, model, version, data_until)
         report.warnings += _skipped(report, rows, reports_dir)
+        report.made_with = made_with or {}
         for row in report.flagged:
             if row["alert_id"] not in known and not report.saw_round:
                 audit.append(_opening(report, row), log)
@@ -344,12 +347,24 @@ def render(r: RoundReport) -> str:
         "displacement changed; it marks a figure for a person to check. Areas with too little "
         "history are not judged at all.",
         "",
+        *_made_with(r),
         "---",
         "",
         CREDIT.format(month=month),
         "",
     ]
     return "\n".join(lines)
+
+
+def _made_with(r: RoundReport) -> list[str]:
+    model, data = r.made_with.get("model"), r.made_with.get("input_data_fingerprint")
+    if not model:
+        return []
+    return [
+        f"Made with model fingerprint `{model['fingerprint'][:12]}` and survey data fingerprint "
+        f"`{data}`; the `.json` file beside this page has the full record.",
+        "",
+    ]
 
 
 def production() -> tuple[Any, str, str]:
@@ -364,4 +379,6 @@ def production() -> tuple[Any, str, str]:
     except mlflow.exceptions.MlflowException as exc:
         raise DriftError("no version is in production; run `dtm-sentinel promote`") from exc
     model = mlflow.pyfunc.load_model(f"models:/{train.MODEL}@production")
-    return model, str(entry.version), entry.tags.get("data_until", "unknown")
+    # A version rebuilt on a clean machine keeps the number it was approved under.
+    version = entry.tags.get("approved_version", str(entry.version))
+    return model, version, entry.tags.get("data_until", "unknown")

@@ -5,7 +5,7 @@ How to read a round report and decide a flag. Written for the person who reviews
 ## Where things are
 
 - `reports/<series>/round-NNN.md`: one page per survey round checked, for people. A `.json` file with the same name holds the same content for programs.
-- `audit/events.jsonl`: the logbook. One line per event: a flag opened, confirmed, dismissed, or a note. Lines are only ever added, never changed or removed.
+- `audit/events.jsonl`: the public logbook. One line per event: a flag opened, confirmed, dismissed, or a note. Lines are only ever added, never changed or removed.
 
 The two survey series are checked separately: `lake-chad-basin-crisis` (North-East) and `north-central-and-north-west`.
 
@@ -42,7 +42,15 @@ git push
 - **Dismiss**: a false alarm, for example sites added or dropped, a boundary or name change, or a figure that bounces back in the next round.
 - **Note**: a remark without a decision, for example "asked IOM, waiting".
 
-Every review records your reviewer ID, the time (UTC) and your reason. `review` commits the logbook and nothing else. Use `--no-commit` to skip the commit.
+Every review records your reviewer ID, the time (UTC) and your reason. **Your ID and reason stay private.** They go to `private/reviews.jsonl` on this computer, which git ignores. The public logbook gets the decision, the time and a random reference that links the two. `review` commits the public logbook and nothing else. Use `--no-commit` to skip the commit.
+
+To see who decided a flag and why, on the same computer:
+
+```
+uv run dtm-sentinel history FLAG_ID
+```
+
+Back up the `private/` folder. If it is lost, the public decisions remain but nobody can say who made them or why.
 
 **Decisions are final.** A confirmed or dismissed flag cannot be changed. To correct one, add a note that says why, so the record keeps both the decision and the correction. Do not edit `audit/events.jsonl` by hand: the reviewer ID is not checked, and only the git history protects the record.
 
@@ -55,4 +63,4 @@ Every review records your reviewer ID, the time (UTC) and your reason. `review` 
 
 ## Publishing and its limits
 
-Reports and the logbook are public in this repository by the owner's decision of 2026-12-20 (`docs/decision-log.md`). Raw data is not. If IOM objects, `reports/` and `audit/` will be removed in a new commit. Reports are not forecasts and not official IOM figures.
+Reports and the public logbook are in this repository by the owner's decision of 2026-12-20. What is public, and on what basis, is in `docs/publication-record.md`. Raw data is not public. If IOM objects, `reports/` and `audit/` will be removed in a new commit. Reports are not forecasts and not official IOM figures.

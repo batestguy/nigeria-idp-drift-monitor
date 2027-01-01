@@ -1,0 +1,35 @@
+name: Recovery Drill
+
+# Proves on an empty machine that the approved model can be rebuilt and rolled back.
+# Started by hand, before promoting a model and after changing the scoring code.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MLFLOW_DISABLE_TELEMETRY: "true"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python 3.12
+        run: uv python install 3.12
+
+      - name: Sync locked environment
+        run: uv sync --frozen
+
+      - name: Rebuild, repeat the published checks and roll back (raw data stays in /tmp)
+        env:
+          DTMAPI_SUBSCRIPTION_KEY: ${{ secrets.DTMAPI_SUBSCRIPTION_KEY }}
+        run: uv run dtm-sentinel recovery-drill /tmp/drill --fetch --data-dir /tmp/dtm-data

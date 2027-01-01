@@ -75,6 +75,13 @@ DISCLAIMER = (
     "displacement was unchanged: areas not covered or with too little history are not judged."
 )
 
+# Fields of a round report that may appear on a page or in a download (docs/publication-record.md).
+ITEM_FIELDS = {
+    *("admin_level", "admin_code", "area", "alert_id", "prev_round", "prev_idps", "idps"),
+    *("change", "percent_change", "score", "day_limits_agree", "main_cause", "review"),
+    *("last_round", "last_idps", "from", "to"),
+}
+
 _PAREN_STATE = re.compile(r"^.+\(([^()]+)\)$")
 _ROUND_FILE = re.compile(r"^round-(\d+)\.json$")
 _ALERT_LEVEL = re.compile(r"/a([12])/")
@@ -180,7 +187,7 @@ def _load_snapshot(
     lineage = _read_json_object(lineage_path)
     return Snapshot(
         reports=reports,
-        events=events,
+        events=[audit.public(event) for event in events],
         latest_rounds=latest_rounds,
         lineage=lineage,
     )
@@ -221,19 +228,9 @@ def _group_audit(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         record["events"].append(event)
         if kind == "decided":
             record["status"] = str(event.get("status", record["status"]))
-            record["decision"] = {
-                "by": event.get("by"),
-                "at": event.get("at"),
-                "reason": event.get("reason"),
-            }
+            record["decision"] = {"at": event.get("at")}
         elif kind == "note":
-            record["notes"].append(
-                {
-                    "by": event.get("by"),
-                    "at": event.get("at"),
-                    "reason": event.get("reason"),
-                }
-            )
+            record["notes"].append({"at": event.get("at")})
     return records
 
 
@@ -429,97 +426,14 @@ def create_app(
 
     @service.get("/drift-status/{state_name}")
     def drift_status(state_name: str) -> dict[str, Any]:
+        from dtm_sentinel import site
+
         try:
             snapshot, records = _safe_load()
         except ServeDataError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         canonical = _resolve_state(state_name, _known_states(snapshot, records))
-        target = _normalize(canonical)
-
-        reports_checked = [
-            {
-                "series": r.series,
-                "operation": r.data.get("operation", r.series),
-                "round": r.data.get("round"),
-                "reporting_date": r.data.get("reporting_date"),
-                "checked_at": r.data.get("checked_at"),
-                "model_version": r.data.get("model_version"),
-                "report_file": r.report_file,
-            }
-            for r in snapshot.reports
-        ]
-
-        flagged: list[dict[str, Any]] = []
-        went_quiet: list[dict[str, Any]] = []
-        cause_changed: list[dict[str, Any]] = []
-        for report in snapshot.reports:
-            op = report.data.get("operation", report.series)
-            rnd = report.data.get("round")
-            rep_date = report.data.get("reporting_date")
-            for item in report.data.get("flagged", []):
-                item_state = _extract_state(str(item.get("area", "")), item.get("admin_level"))
-                if _normalize(item_state) != target:
-                    continue
-                alert_id = str(item.get("alert_id", ""))
-                live = records.get(alert_id)
-                enriched = dict(item)
-                enriched["operation"] = op
-                enriched["round"] = rnd
-                enriched["reporting_date"] = rep_date
-                if live is not None:
-                    enriched["review"] = live["status"]
-                    enriched["decision"] = live["decision"]
-                    enriched["notes"] = live["notes"]
-                else:
-                    enriched["decision"] = None
-                    enriched["notes"] = []
-                flagged.append(enriched)
-            for item in report.data.get("went_quiet", []):
-                item_state = _extract_state(str(item.get("area", "")), item.get("admin_level"))
-                if _normalize(item_state) == target:
-                    went_quiet.append(dict(item) | {"operation": op, "round": rnd})
-            for item in report.data.get("cause_changed", []):
-                item_state = _extract_state(str(item.get("area", "")), item.get("admin_level"))
-                if _normalize(item_state) == target:
-                    cause_changed.append(dict(item) | {"operation": op, "round": rnd})
-
-        audit_history = [
-            {
-                "alert_id": rec["alert_id"],
-                "area": rec["area"],
-                "status": rec["status"],
-                "opened_at": rec["opened_at"],
-                "reporting_date": rec["reporting_date"],
-                "score": rec["score"],
-                "change": rec["change"],
-                "events": rec["events"],
-            }
-            for rec in records.values()
-            if _normalize(str(rec["state"])) == target
-        ]
-
-        pending_count = sum(1 for rec in audit_history if rec["status"] == audit.PENDING)
-        if pending_count > 0:
-            overall = audit.PENDING
-        elif flagged or any(
-            rec["status"] in (audit.CONFIRMED, audit.DISMISSED) for rec in audit_history
-        ):
-            overall = "ALL_REVIEWED"
-        else:
-            overall = "NO_FLAGS"
-
-        return {
-            "state": canonical,
-            "status": overall,
-            "pending_review": pending_count,
-            "reports_checked": reports_checked,
-            "flagged": flagged,
-            "went_quiet": went_quiet,
-            "cause_changed": cause_changed,
-            "audit_history": audit_history,
-            "disclaimer": DISCLAIMER,
-            "credit": _credit_line(snapshot.reports),
-        }
+        return site._state_payload(canonical, snapshot, records, _credit_line(snapshot.reports))
 
     @service.get("/pending")
     def pending(

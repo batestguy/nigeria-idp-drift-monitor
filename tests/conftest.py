@@ -3,6 +3,7 @@
 import pandas as pd
 import pytest
 
+from dtm_sentinel import audit
 from dtm_sentinel.source import AdminLevel
 
 OP_A, OP_B = "Series A", "Series B"
@@ -71,6 +72,12 @@ class FakeSource:
     def fetch(self, level: AdminLevel) -> pd.DataFrame:
         self.calls.append(level)
         return self.tables[level].reset_index(drop=True)
+
+
+@pytest.fixture(autouse=True)
+def no_real_private_log(monkeypatch: pytest.MonkeyPatch, tmp_path_factory) -> None:
+    """Make sure no test can write to the owner's private review file."""
+    monkeypatch.setattr(audit, "PRIVATE", tmp_path_factory.mktemp("private") / "reviews.jsonl")
 
 
 @pytest.fixture(autouse=True)

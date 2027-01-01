@@ -19,6 +19,7 @@ services:
         "/app/mlflow_store",
         "--policy",
         "/app/policy.toml",
+        "--bootstrap",
       ]
     volumes:
       - dtm_data:/app/data

@@ -22,6 +22,7 @@ COPY policy.toml lineage.json ./
 COPY reports/ ./reports/
 COPY audit/ ./audit/
 COPY state/ ./state/
+COPY models/ ./models/
 
 RUN useradd --create-home --shell /bin/sh app \
     && mkdir -p /app/data /app/mlflow_store /app/outputs \

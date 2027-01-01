@@ -7,7 +7,7 @@ HTML5 pages plus matching JSON files using relative links only.
 
 import json
 import shutil
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -27,6 +27,10 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
         encoding="utf-8",
         newline="\n",
     )
+
+
+def _approved(item: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in item.items() if key in serve.ITEM_FIELDS}
 
 
 def _state_payload(
@@ -61,7 +65,7 @@ def _state_payload(
                 continue
             alert_id = str(item.get("alert_id", ""))
             live = records.get(alert_id)
-            enriched = dict(item)
+            enriched = _approved(item)
             enriched["operation"] = op
             enriched["round"] = rnd
             enriched["reporting_date"] = rep_date
@@ -76,11 +80,11 @@ def _state_payload(
         for item in report.data.get("went_quiet", []):
             item_state = serve._extract_state(str(item.get("area", "")), item.get("admin_level"))
             if serve._normalize(item_state) == target:
-                went_quiet.append(dict(item) | {"operation": op, "round": rnd})
+                went_quiet.append(_approved(item) | {"operation": op, "round": rnd})
         for item in report.data.get("cause_changed", []):
             item_state = serve._extract_state(str(item.get("area", "")), item.get("admin_level"))
             if serve._normalize(item_state) == target:
-                cause_changed.append(dict(item) | {"operation": op, "round": rnd})
+                cause_changed.append(_approved(item) | {"operation": op, "round": rnd})
 
     audit_history = [
         {
@@ -138,6 +142,9 @@ def _shell(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)} · DTM Sentinel</title>
+<meta name="description" content="Unusual changes in displacement survey figures for Nigeria,
+ listed for human review. Not official IOM findings.">
+<link rel="icon" href="data:,">
 <style>{_CSS}</style>
 </head>
 <body>
@@ -172,6 +179,25 @@ def _date(value: Any) -> str:
         return datetime.strptime(str(value), "%Y-%m-%d").strftime("%d %b %Y")
     except ValueError:
         return serve._esc(value) or "Undated"
+
+
+def _survey_age(rounds: dict[str, Any], today: date) -> str:
+    """Say how old the figures are at the top of the page, before anyone reads a number."""
+    parts = []
+    for name, row in rounds.items():
+        try:
+            day = date.fromisoformat(str(row["reporting_date"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+        months = max(0, round((today - day).days / 30.44))
+        ago = "this month" if months == 0 else f"{months} month{'s' * (months > 1)} ago"
+        parts.append(f"<li><b>{_date(day)}</b> {serve._esc(name)} <span>({ago})</span></li>")
+    if not parts:
+        return ""
+    return (
+        '<div class="survey-age"><p>These are survey figures, not live counts. '
+        f"Latest surveys:</p><ul>{''.join(parts)}</ul></div>"
+    )
 
 
 def _overview(pending: list[dict[str, Any]], counts: dict[str, int], links: dict[str, str]) -> str:
@@ -219,7 +245,12 @@ def _overview(pending: list[dict[str, Any]], counts: dict[str, int], links: dict
 
 
 _CREDITS = """
-<details class="credits"><summary>Map and photo credits</summary>
+<details class="credits"><summary>Data, map and photo credits</summary>
+<p>Figures for the Lake Chad Basin Crisis series match the
+<a href="https://data.humdata.org/dataset/nigeria-site-assessment-data">Nigeria Site Assessment
+data</a> that IOM publishes under
+<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>. The changes, scores and flags
+were calculated by this project. IOM has not reviewed or endorsed them.</p>
 <p>State boundaries adapted from
 <a href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth</a>
 (public domain). Shading shows open reviews, not security risk.</p>
@@ -400,6 +431,7 @@ def _render_index(
     body = f"""
     <div class="banner"><h1>Displacement monitor</h1>
     <p class="intro">Unusual changes in the number of internally displaced people in Nigeria.</p>
+    {_survey_age(snapshot.latest_rounds, datetime.now(UTC).date())}
     <a href="#brief">AI IDP Monitor &darr;</a>
     </div>
     {_overview(pending, counts, {name: url(name) for name in all_states})}
@@ -434,11 +466,9 @@ def _render_state(payload: dict[str, Any], slug: str | None) -> str:
         decision = f.get("decision")
         note = ""
         if decision:
-            note = (
-                f"<p>{esc(decision['by'])} · {esc(decision['at'])} · {esc(decision['reason'])}</p>"
-            )
+            note = f"<p>Decided {_date(str(decision['at'])[:10])}</p>"
         for n in f.get("notes", []):
-            note += f"<p>{esc(n.get('by'))} · {esc(n.get('reason'))}</p>"
+            note += f"<p>Reviewer note added {_date(str(n['at'])[:10])}</p>"
         direction = "up" if (f.get("change") or 0) > 0 else "down"
         cards.append(f"""<article>
         <div class="line"><h3>{esc(f["area"])}</h3>

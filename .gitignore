@@ -40,3 +40,6 @@ Thumbs.db
 
 # Cloudflare CLI account cache and local runtime state
 .wrangler/
+
+# Who reviewed a flag and why, and evaluation worksheets with unpublished figures
+/private/

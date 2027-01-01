@@ -53,6 +53,8 @@
         closed = true;
         const errors = {
           budget:'The shared trial allowance has been used. The survey reports remain available.',
+          today:'Today\u2019s shared conversations have all been used. Please try again tomorrow.',
+          visitor:'You have reached today\u2019s limit of two conversations. Please try again tomorrow.',
           session:'This conversation has ended. Reload the page to start again.',
           size:'This conversation is too long to send. Reload to start a shorter conversation.'
         };
