@@ -8,11 +8,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this project is
 
-**DTM Sentinel**: an MLOps pipeline that monitors drift in Nigerian internally displaced persons (IDP) figures from the IOM Displacement Tracking Matrix (DTM). It is an MLOps portfolio project, not a modelling project. The point is a versioned, monitored pipeline with a human review gate, built on top of the official `dtmapi` PyPI client (API v3). Read `MLflowproject.txt` before planning any stage. It is the source of truth for scope.
+**DTM Sentinel**: an MLOps pipeline that monitors drift in Nigerian internally displaced persons (IDP) figures from the IOM Displacement Tracking Matrix (DTM). It is an MLOps project, not a modelling project. The point is a versioned, monitored pipeline with a human review gate, built on top of the official `dtmapi` PyPI client (API v3). Read `MLflowproject.txt` before planning any stage. It is the source of truth for scope.
 
-## Working style: this is a learning project
+## Working style
 
-The owner is learning MLOps, coming from a statistics / data-science background. For every decision and architecture piece, explain in plain words what it is, why it was chosen and what the alternative was (statistics analogies welcome). Pause for questions before big steps. Let the owner approve decisions one at a time.
+The owner is an MLOps expert with a statistics and data-science background. Records here are also read by people outside the field, so for every decision and architecture piece, explain in plain words what it is, why it was chosen and what the alternative was (statistics analogies welcome). Pause for questions before big steps. Let the owner approve decisions one at a time.
 
 ## Scope fence (do not drift past it)
 

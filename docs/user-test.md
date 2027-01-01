@@ -1,6 +1,6 @@
 # Try the dashboard: a ten-minute test
 
-For reviewers, journalists, analysts and recruiters. Open the [displacement monitor](https://batestguy.github.io/nigeria-idp-drift-monitor/) and try these five tasks without help. It is the page being tested, not you.
+For reviewers, journalists, analysts and anyone who works with data. Open the [displacement monitor](https://batestguy.github.io/nigeria-idp-drift-monitor/) and try these five tasks without help. It is the page being tested, not you.
 
 1. Find an area in Yobe that was flagged. What changed, and by how much?
 2. When was that survey carried out?

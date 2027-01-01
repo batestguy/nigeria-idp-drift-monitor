@@ -1,11 +1,11 @@
 Project: DTM Sentinel — an MLOps pipeline for IDP displacement drift monitoring in Nigeria
-Project type: MLOps portfolio project (not a modelling project).
+Project type: MLOps project (not a modelling project).
 One-line thesis: use the official IOM DTM Python client as the data source, and build the layer the humanitarian sector actually lacks — a versioned, monitored, human-gated pipeline that tells an operations officer when a displacement figure has moved outside its expected range, and why.
 
 One correction before the stages
 Our earlier plan assumed you would build a Python client because only an R package existed. That is no longer true. The DTM team now ships an official Python package, dtmapi, on PyPI, supporting both v2 and v3, with DTMApi(subscription_key=...), built-in retries and timeout, and pandas output. API v3 (August 2025) adds drivers of displacement, sex disaggregation, origin of displacement, and P-coded administrative boundaries.
 
-So the contribution shifts — and gets stronger. You do not rebuild the client. You build the pipeline, contract, governance and monitoring layer on top of it, which is exactly what NGO MLOps job descriptions ask for: CI/CD, reproducibility, versioning, rollback, drift detection, alerting.
+So the contribution shifts — and gets stronger. You do not rebuild the client. You build the pipeline, contract, governance and monitoring layer on top of it, which is what running a model responsibly in an NGO requires: CI/CD, reproducibility, versioning, rollback, drift detection, alerting.
 
 Also: Nigeria DTM is round-based and irregular, not weekly. North-East reports run to Round 51 (October 2025) and Round 52 (May 2026); North-Central/North-West have their own round series (Round 18, February 2026). That irregularity is a feature for this project: you cannot assume a fixed schedule, so the pipeline must detect "a new round exists" rather than "it is Monday."
 
@@ -65,7 +65,7 @@ Name: baseline — define "normal" before you can detect "abnormal."
 
 Data: silver Admin 1/2 tables across historical rounds; derived per-state, per-LGA series of total IDPs, returns, and (from v3) sex/origin/driver breakdowns.
 
-Goal: produce a reference distribution and a calibrated threshold per admin unit, so drift detection is a defined test rather than a vague feeling. This is the stage most portfolio projects skip, and it is the one that makes the next stage credible.
+Goal: produce a reference distribution and a calibrated threshold per admin unit, so drift detection is a defined test rather than a vague feeling. This is the stage most often skipped, and it is the one that makes the next stage credible.
 
 Tools: DuckDB, pandas/Polars, evidently 0.7.x pinned (for the reference/current dataset abstraction and reports only), matplotlib or Plotly for baseline plots.
 
@@ -106,7 +106,7 @@ Add a rollback procedure: "promote previous version" must be one command, docume
 
 Log the exact dtmapi version, Python version and dependency lockfile as run artifacts.
 
-Free-tier alternatives to research: Weights & Biases free personal tier (experiment tracking, sweeps, dashboards; free tier has seat and storage caps worth verifying against current terms); DagsHub free Individual plan (hosted MLflow, unlimited public repos, 100 private tracked experiments; storage reported as 200GB on DagsHub's plans page but 20GB in a third-party review, unconfirmed); ZenML free tier as a pipeline/registry layer; self-hosted MLflow on Render or Fly.io if you want the ops experience on your CV.
+Free-tier alternatives to research: Weights & Biases free personal tier (experiment tracking, sweeps, dashboards; free tier has seat and storage caps worth verifying against current terms); DagsHub free Individual plan (hosted MLflow, unlimited public repos, 100 private tracked experiments; storage reported as 200GB on DagsHub's plans page but 20GB in a third-party review, unconfirmed); ZenML free tier as a pipeline/registry layer; self-hosted MLflow on Render or Fly.io if you want full control of the server.
 
 Stage 5 — Drift detection and the human review gate
 Name: drift — the stage that makes this an NGO MLOps project rather than a generic one.
@@ -131,7 +131,7 @@ Log every transition in an append-only audit file; expose the current state via 
 
 Deliberately perturb one snapshot to trigger the gate, and document that walkthrough with screenshots — this is the single most valuable page in the repo.
 
-Free-tier alternatives to research: Evidently Cloud free tier (hosted dashboards and alerting — verify current terms, as Evidently's hosted offering has changed); Prometheus + Grafana (both open source; Grafana Cloud has a free tier) if you want the classic observability stack that NGO job postings name explicitly; ntfy or a Slack/Discord webhook for zero-cost alerting; Langfuse free hobby tier only if you add an LLM-generated narrative summary of the drift report.
+Free-tier alternatives to research: Evidently Cloud free tier (hosted dashboards and alerting — verify current terms, as Evidently's hosted offering has changed); Prometheus + Grafana (both open source; Grafana Cloud has a free tier) if you want the classic observability stack; ntfy or a Slack/Discord webhook for zero-cost alerting; Langfuse free hobby tier only if you add an LLM-generated narrative summary of the drift report.
 
 Stage 6 — Serving and handover
 Name: serve — an interface a non-technical operations officer can actually use.
@@ -150,7 +150,7 @@ Build the two endpoints and a minimal HTML or JSON view of the pending review qu
 
 Containerize with a Dockerfile; docker-compose up runs ingestion → drift check → report generation end to end.
 
-Write the runbook as a single Markdown page written for someone with no ML background — this is the capacity-building signal NGOs look for.
+Write the runbook as a single Markdown page written for someone with no ML background — the people who act on the alerts must be able to run and question it themselves.
 
 Optional: an openpyxl export of the latest state-level summary, because the last mile of NGO reporting is still Excel. Python generates the file; no VBA anywhere.
 
@@ -182,25 +182,25 @@ Document the 60-day inactivity caveat in the README so the automation is honest 
 Free-tier alternatives to research: Prefect Hobby (free, 2 users, 5 deployments, 500 serverless minutes/month) if you want a real orchestrator with retries and per-run observability; Dagster+ free tier; cron on a free VM if you want the simplest possible thing; GitHub Actions with a self-hosted runner if compute limits bite.
 
 Stage 8 — Evidence and publication
-Name: publish — turn the repo into a claim a recruiter can verify.
+Name: publish — turn the repo into a claim anyone can verify.
 
 Data: the repo itself — README, walkthrough screenshots, architecture note, runbook, license, release tag.
 
 Goal: a stranger clones the repo, sets one API key, runs one command, and sees the pipeline execute and a drift report appear in under 30 minutes. That is the definition of done.
 
-Tools: GitHub, a clear README, a docs/ folder, an open-source license, a v1.0 tag, and optionally a short write-up (a blog post or a LinkedIn post) linking the project to the specific job-description requirements it satisfies.
+Tools: GitHub, a clear README, a docs/ folder, an open-source license, a v1.0 tag, and optionally a short write-up (a blog post or a LinkedIn post) explaining the problem, the design and the limits.
 
 Phases:
 
 Write the README in this order: what it does → architecture diagram → quickstart → the walkthrough → design decisions and trade-offs → limitations.
 
-Include the "why PySpark/Delta was documented but not required for Nigeria-only volume" note — the judgment signal, not the tool name.
+Include the "why PySpark/Delta was documented but not required for Nigeria-only volume" note — the reasoning matters, not the tool name.
 
 Add a "reuse in another country" section: which parameter or config file another NGO would change.
 
-Tag a release; archive a DOI if you want the "digital public good" signal.
+Tag a release; archive a DOI so the work can be cited as a digital public good.
 
-Record a 3-minute screen walkthrough for recruiters who will not clone anything.
+Record a 3-minute screen walkthrough for people who will not clone anything.
 
 Free-tier alternatives to research: Zenodo for a free DOI; GitHub Pages for a project landing page; Hugging Face Hub to host the model card and artifacts if you want discoverability; DagsHub to host the repo with integrated MLflow and DVC in one place.
 
@@ -215,4 +215,4 @@ Not a production SLA system. A reference implementation with a documented handov
 
 Not VBA. One optional openpyxl export, nothing more.
 
-The CV claim this project earns is narrow and verifiable: "I built a versioned, drift-monitored, human-gated MLOps pipeline on top of the official IOM DTM Python client, with an auditable override trail and a non-technical runbook — and you can run it yourself in 30 minutes." That sentence maps to the CI/CD, reproducibility, drift-monitoring and rollback lines in real NGO MLOps postings.
+The claim this project makes is narrow and verifiable: "A versioned, drift-monitored, human-gated MLOps pipeline on top of the official IOM DTM Python client, with an auditable override trail and a non-technical runbook — and you can run it yourself in 30 minutes."
