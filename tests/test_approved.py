@@ -34,7 +34,7 @@ def office(tmp_path_factory):
         train.promote()
     record = approved.write(root / "approved.json")
     model, version, until = drift.production()
-    made = approved.made_with(version, record, root / "lineage.json")
+    made = approved.made_with(model, record, root / "lineage.json")
     drift.check(root / "data" / "gold", model, version, until, root / "reports", root / "log", made)
     yield root
     mlflow.set_tracking_uri(None)
@@ -79,6 +79,40 @@ def test_corrected_history_stops_recovery_instead_of_replacing_the_model(office,
         approved.restore(approved.read(office / "approved.json"), folder, POLICY)
     with pytest.raises(drift.DriftError):
         drift.production()
+
+
+def test_a_failure_never_leaves_the_older_version_in_charge(office, tmp_path):
+    record = approved.read(office / "approved.json")
+    record["production"]["fingerprint"] = "0" * 64  # only production no longer matches
+    train.connect(tmp_path)
+    with pytest.raises(train.ModelError, match="not approved version 2"):
+        approved.restore(record, office / "data" / "silver", POLICY)
+    with pytest.raises(drift.DriftError):
+        drift.production()
+
+
+def test_an_older_version_that_cannot_be_rebuilt_does_not_stop_production(office, tmp_path, capsys):
+    record = approved.read(office / "approved.json")
+    record["previous"]["rule"]["wobbles"] = 9.0  # approved under an earlier rule
+    train.connect(tmp_path)
+    problem = approved.restore(record, office / "data" / "silver", POLICY)
+    assert "rollback has no target" in problem and "WARNING" in capsys.readouterr().out
+    assert drift.production()[1] == "2"
+
+
+def test_a_report_recognises_a_model_by_content_not_by_number(office):
+    class Other:
+        limits = {"wobbles": 2.5, "min_people": 500, "min_wobble": 0.05}
+        wobbles = pd.DataFrame(
+            {"operation": ["A"], "admin_level": [2], "admin_code": ["x"], "wobble": [0.5]}
+        )
+
+        def unwrap_python_model(self):
+            return self
+
+    record = approved.read(office / "approved.json")
+    made = approved.made_with(Other(), record, office / "lineage.json")
+    assert "version" not in made["model"] and made["model"]["fingerprint"]
 
 
 def test_a_changed_rule_stops_recovery(office, tmp_path):

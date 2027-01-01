@@ -115,6 +115,9 @@ def main(argv: list[str] | None = None) -> int:
     cmd = commands.add_parser("evaluate", help="check how useful the alerts are")
     cmd.add_argument("what", choices=["compare", "worksheet", "summarise"])
     cmd.add_argument("--folder", type=Path, help="private folder of the worksheet")
+    cmd.add_argument(
+        "--pilot", action="store_true", help="worksheet for the rounds seen before the protocol"
+    )
     cmd.add_argument("--seed", type=int, help="random seed, written in the protocol beforehand")
     cmd.add_argument("--silver-dir", type=Path, default=Path("data/silver"))
     cmd.add_argument("--gold-dir", type=Path, default=Path("data/gold"))
@@ -181,7 +184,7 @@ def _drift(args: argparse.Namespace) -> int:
     try:
         train.connect()
         model, version, until = drift.production()
-        made_with = approved.made_with(version, approved.read(), Path("lineage.json"))
+        made_with = approved.made_with(model, approved.read(), Path("lineage.json"))
         reports = drift.check(
             args.gold_dir, model, version, until, args.reports_dir, args.log, made_with
         )
@@ -301,7 +304,9 @@ def _evaluate(args: argparse.Namespace) -> int:
             return EXIT_INVALID_DATA
         elif args.what == "worksheet":
             result = dict(
-                evaluate.worksheet(args.gold_dir, args.reports_dir, args.folder, args.seed)
+                evaluate.worksheet(
+                    args.gold_dir, args.reports_dir, args.folder, args.seed, pilot=args.pilot
+                )
             )
         else:
             result = evaluate.summarise(args.folder)
@@ -350,7 +355,7 @@ def _drill(args: argparse.Namespace) -> int:
     except SourceError as exc:
         print(f"STOPPED: {exc}", file=sys.stderr)
         return EXIT_SOURCE_FAILED
-    print(f"Rebuilt version {found.production} and {found.previous}; both fingerprints match.")
+    print(f"Rebuilt version {found.production}; its fingerprint matches the record.")
     print(f"Published flags compared: {found.published_flags}.")
     print(f"Rolled back to version {found.rolled_back_to}.")
     for line in found.differences:

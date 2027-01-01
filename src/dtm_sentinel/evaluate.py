@@ -28,6 +28,10 @@ VERDICTS = ("real", "not real", "inconclusive")
 NEAR = 1.0  # unflagged areas beyond one usual wobble are sampled separately: misses live there
 
 
+# Flagged before the protocol was written: a pilot, never part of the evaluation itself.
+PILOT = {("Lake Chad Basin Crisis", 52), ("North Central and North West", 19)}
+
+
 class EvaluationError(ValueError):
     """The worksheet or the tables cannot be used as they are."""
 
@@ -74,9 +78,14 @@ def compare(gold_dir: Path, rounds: int = 8) -> list[dict[str, Any]]:
     """Our rule against "biggest change first" with the same number of flags in every round."""
     features = pd.read_parquet(gold_dir / "features.parquet")
     features = features[features["admin_level"] == 2].sort_values([*KEYS, "round"])
-    features["next_idps"] = features.groupby(KEYS)["idps"].shift(-1)
+    after = features.groupby(KEYS)[["round", "idps"]].shift(-1)
     results = []
     for operation, series in features.groupby("operation"):
+        series = series.copy()
+        # Only the very next round counts; an area missing from it is "not known".
+        order = sorted(series["round"].unique())
+        following = series["round"].map(dict(zip(order, order[1:], strict=False)))
+        series["next_idps"] = after["idps"].where(after["round"] == following)
         recent = sorted(series["round"].unique())[-rounds:]
         scored = series[series["round"].isin(recent) & series["alert"].notna()].copy()
         scored["ours"] = scored["alert"].astype(bool)
@@ -113,9 +122,18 @@ def compare(gold_dir: Path, rounds: int = 8) -> list[dict[str, Any]]:
 
 
 def worksheet(
-    gold_dir: Path, reports_dir: Path, out_dir: Path, seed: int, per_stratum: int = 10
+    gold_dir: Path,
+    reports_dir: Path,
+    out_dir: Path,
+    seed: int,
+    per_stratum: int = 10,
+    *,
+    pilot: bool = False,
 ) -> dict[str, int]:
-    """Write `cases.csv` for reviewers and `key.csv`, which says which cases were flagged."""
+    """Write `cases.csv` for reviewers and `key.csv`, which says which cases were flagged.
+
+    Local areas only: a state's total contains its local areas, so the two are not separate cases.
+    """
     if any((out_dir / name).exists() for name in ("cases.csv", "key.csv")):
         raise EvaluationError(f"{out_dir} already holds a worksheet; choose another folder")
     features = pd.read_parquet(gold_dir / "features.parquet")
@@ -129,9 +147,12 @@ def worksheet(
     picked = []
     for operation, series in features.groupby("operation", sort=True):
         rnd = int(series["round"].max())
+        if ((operation, rnd) in PILOT) != pilot:
+            continue
         if (operation, rnd) not in flagged:
             raise EvaluationError(f"{operation} round {rnd} has no report; run `drift` first")
-        rows = series[(series["round"] == rnd) & series["score"].notna()].copy()
+        local = (series["round"] == rnd) & (series["admin_level"] == 2)
+        rows = series[local & series["score"].notna()].copy()
         hits = flagged[str(operation), rnd]
         rows["flagged"] = [
             (level, code) in hits
@@ -144,6 +165,8 @@ def worksheet(
             take = len(group) if stratum == "flagged" else min(per_stratum, len(group))
             chosen = group.iloc[rng.permutation(len(group))[:take]]
             picked.append(chosen.assign(stratum_size=len(group), weight=len(group) / take))
+    if not picked:
+        raise EvaluationError("no series has a round for this worksheet; see PILOT in evaluate.py")
     cases = pd.concat(picked, ignore_index=True)
     cases = cases.iloc[rng.permutation(len(cases))].reset_index(drop=True)
     cases.insert(0, "case", [f"C{i:03d}" for i in range(1, len(cases) + 1)])
@@ -187,7 +210,9 @@ def summarise(folder: Path) -> dict[str, Any]:
         # With nothing settled in a stratum its misses are unknown, not zero: the interval is
         # the whole stratum and the point estimate is withheld.
         missed += size * found / len(known) if len(known) else math.nan
-        low, high = low + size * below, high + size * above
+        # What was seen for certain limits the range on both sides.
+        low += max(found, size * below)
+        high += min(size - (len(known) - found), size * above)
         strata.append(
             {
                 "series": operation,

@@ -246,7 +246,7 @@ def _overview(pending: list[dict[str, Any]], counts: dict[str, int], links: dict
 
 _CREDITS = """
 <details class="credits"><summary>Data, map and photo credits</summary>
-<p>Figures for the Lake Chad Basin Crisis series match the
+<p>Local area totals for Lake Chad Basin Crisis rounds 51 and 52 match the
 <a href="https://data.humdata.org/dataset/nigeria-site-assessment-data">Nigeria Site Assessment
 data</a> that IOM publishes under
 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>. The changes, scores and flags
@@ -329,7 +329,9 @@ def _context(pending: list[dict[str, Any]], rounds: dict[str, Any]) -> str:
     <button type="submit">Send</button></form>
     <small aria-live="polite" class="remaining"></small>
     <small class="privacy">DeepSeek receives the conversation with each question.
-    Leave out personal details. Reloading clears this chat from your browser.</small></div>
+    Leave out personal details. Reloading clears this chat from your browser. To share the
+    free questions fairly, your network address is turned into one of 65,536 group numbers,
+    and only that number is kept until the next day&rsquo;s first chat.</small></div>
     </section></div>
     <section id="guide" aria-label="Survey definitions">
     <div><img src="images/quarters.jpg" alt="Shelters at a displacement camp in Maiduguri"

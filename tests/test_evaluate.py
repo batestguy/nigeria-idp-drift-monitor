@@ -114,6 +114,14 @@ def test_worksheet_is_repeatable_blind_and_weighted(gold, tmp_path):
         evaluate.worksheet(gold / "gold", gold / "reports", tmp_path / "a", seed=7)
 
 
+def test_rounds_seen_before_the_protocol_stay_out(gold, tmp_path, monkeypatch):
+    monkeypatch.setattr(evaluate, "PILOT", {(OP, 12)})
+    with pytest.raises(evaluate.EvaluationError, match="no series"):
+        evaluate.worksheet(gold / "gold", gold / "reports", tmp_path / "a", seed=7)
+    args = (gold / "gold", gold / "reports", tmp_path / "a", 7)
+    assert evaluate.worksheet(*args, pilot=True)["flagged"] == 2
+
+
 def test_summary_keeps_unknown_and_zero_apart(gold, tmp_path):
     folder = tmp_path / "a"
     evaluate.worksheet(gold / "gold", gold / "reports", folder, seed=7)
@@ -130,6 +138,8 @@ def test_summary_keeps_unknown_and_zero_apart(gold, tmp_path):
     judge(folder, "inconclusive", "real")
     unsure = evaluate.summarise(folder)
     assert unsure["flags_settled"] == 0 and unsure["share_of_flags_real"] is None
+    sampled = sum(s["real"] for s in unsure["unflagged_strata"])
+    assert unsure["missed_range"][0] >= sampled and unsure["missed_range"][1] == 37
     assert unsure["estimated_missed_areas"] == 37  # all unflagged scored areas, weighted up
 
 

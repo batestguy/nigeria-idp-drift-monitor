@@ -10,6 +10,7 @@ PUBLIC_FIELDS may enter the public logbook or leave it for a page, a download or
 """
 
 import json
+import os
 import subprocess
 import uuid
 from datetime import UTC, datetime
@@ -140,13 +141,19 @@ def history(alert_id: str, path: Path = LOG, private: Path | None = None) -> lis
 
 
 def commit(alert_id: str, status: str, path: Path = LOG) -> str | None:
-    """Commit only the logbook. Returns why it failed, or None if it worked."""
+    """Commit only the logbook. Returns why it failed, or None if it worked.
+
+    The commit carries a neutral name: the reviewer's own git name would be public. GitHub still
+    shows which account pushed it.
+    """
+    who = {"NAME": "DTM Sentinel review", "EMAIL": "review@dtm-sentinel.invalid"}
+    neutral = {f"GIT_{role}_{k}": v for role in ("AUTHOR", "COMMITTER") for k, v in who.items()}
     for command in (
         ["git", "add", "--", str(path)],
         ["git", "commit", "-m", f"Review {alert_id}: {status}", "--", str(path)],
     ):
         try:
-            done = subprocess.run(command, capture_output=True, text=True)
+            done = subprocess.run(command, capture_output=True, text=True, env=os.environ | neutral)
         except OSError as exc:
             return str(exc)
         if done.returncode:

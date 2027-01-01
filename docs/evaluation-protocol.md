@@ -9,7 +9,7 @@ How to find out whether the alerts are useful. Written on 2027-01-01, before the
 | Model | Version 4, fingerprint `c017f7fef983` (`models/approved.json`) |
 | Alert rule | `policy.toml` version 1 |
 | Random seed | 20270101 |
-| Sample | Every flag, plus up to 10 unflagged areas from each group below |
+| Sample | Every flagged local area, plus up to 10 unflagged local areas from each group below. States are left out: their totals contain the local areas |
 | Groups | Each survey series, split into *near* (score of 1 or more in size) and *calm* |
 | Independent evidence | IOM round reports and site counts, dated news, a named local source. Not this dashboard, its score or Amina |
 
@@ -18,7 +18,7 @@ Changing any of these means a new protocol version, written before its round is 
 ## What a reviewer does
 
 1. `uv run dtm-sentinel evaluate worksheet --folder private/evaluation/NAME --seed 20270101`
-2. Give the reviewer `cases.csv` only. It does not say which areas were flagged. `key.csv` does, so keep it back.
+2. Give the reviewer `cases.csv` only. It does not say which areas were flagged. `key.csv` does, so keep it back. The public dashboard shows the flags too: ask the reviewer not to open it until the sheet is done, and where possible fill the sheet in before the new round's page is published. The check is only as blind as that.
 3. For each case the reviewer fills in:
    - `verdict`: **real** (evidence that displacement changed by about this much), **not real** (coverage, method or an error explains it), or **inconclusive**.
    - `evidence`: a link or reference. Required for real and not real.
@@ -29,7 +29,7 @@ The reviewer should not be the person who built the model. Ideally two people ju
 
 ## What is reported
 
-The share of flags that were real with a 95% interval, the estimated number of missed areas with a range, inconclusive cases separately, and review time. Each sampled area stands for the unsampled ones in its group. The range for missed areas adds up the separate intervals of the groups, so it is wide on purpose.
+The share of flags that were real with a 95% interval, the estimated number of missed areas with a range, inconclusive cases separately, and review time. Each sampled area stands for the unsampled ones in its group. The range for missed areas adds up the separate intervals of the groups, so it is wide on purpose. It treats inconclusive cases as if they were like the settled ones, so many inconclusive cases make it too narrow.
 
 ## What past data can already say
 
@@ -54,4 +54,4 @@ Our rule gives smaller places a fair look. It is **not** shown to be better at f
 - The window and limits were chosen on the same history, so these figures flatter the rule.
 - Areas near each other move together, so the intervals are somewhat too narrow.
 - Areas with too little history are not scored and not sampled.
-- The 13 flags open since 2026-12-20 are a pilot. They were seen before this protocol was written and must not be mixed into its results.
+- The 13 flags open since 2026-12-20 are a pilot. They were seen before this protocol was written. The command leaves those two rounds out unless you ask for them with `--pilot`.

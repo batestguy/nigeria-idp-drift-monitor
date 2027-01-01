@@ -94,6 +94,8 @@ The second form, or the **Recovery Drill** workflow in the GitHub **Actions** ta
 | `used the rule ..., but policy.toml says ...` | The alert limits were edited without approving a new model. | Undo the edit, or train and promote a new version. |
 | `no model is in production and there is no models/approved.json` | The record is missing. | Restore it from git. Do **not** use `--bootstrap`: that trains a stand-in and is only for a first setup or the demo. |
 
+`WARNING the previous version was not rebuilt` is not a failure: it happens after the rule or scoring code changes. Production works, but this computer has nothing to roll back to.
+
 `promote`, `rollback` and `record` rewrite `models/approved.json`. Commit it each time, otherwise the month-end check keeps using the earlier model.
 
 ## Running the self-contained container demo

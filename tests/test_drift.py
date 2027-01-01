@@ -186,6 +186,7 @@ def test_commit_records_only_the_logbook(tmp_path, monkeypatch):
         "CONFIRMED",
         "audit/events.jsonl",
     ]
+    assert git("show", "--no-patch", "--format=%an %ae %cn %ce").count("test") == 0
     assert "other.txt" in git("diff", "--cached", "--name-only")
 
 

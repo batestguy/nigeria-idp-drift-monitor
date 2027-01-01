@@ -55,6 +55,7 @@ Unchanged: DVC, MLflow `candidate` / `production` aliases, `dtmapi==0.2.1`, Duck
 - The DTM subscription key comes from an environment variable (loaded via `python-dotenv`) and is never committed.
 - Tests and CI must run **without a live API key**. Use recorded fixtures or mocked responses.
 - Data snapshots go through DVC, not git. Small records (decision 1) are the exception.
+- **Reviewer names and reasons never enter git.** They live in `private/`, on one computer; remind the owner to back it up.
 - **No state on the Render disk.** The Render deploy only reads from the repo; its filesystem is wiped on restart.
 - **No raw DTM data in a public remote until the DTM/IOM terms of use are checked.** If republishing is not allowed, raw bronze/silver goes to a private remote and users fetch it with their own key.
 
@@ -79,7 +80,7 @@ Unchanged: DVC, MLflow `candidate` / `production` aliases, `dtmapi==0.2.1`, Duck
 - Chat service tests: `node --test chat-service/worker.test.mjs`; `node chat-service/grade.mjs --live FILE` spends 15 of the shared 149 attempts.
 - MLflow screen: `uv run mlflow server --backend-store-uri sqlite:///mlflow.db` with `MLFLOW_DISABLE_TELEMETRY=true`, then http://127.0.0.1:5000
 - Web service: `uv run dtm-sentinel serve` (read-only FastAPI on `http://127.0.0.1:8000`: `/`, `/health`, `/drift-status/{state}`, `/pending`; reads only `reports/`, `audit/events.jsonl`, `state/latest_round.json`, `lineage.json`).
-- End-to-end pipeline: `uv run dtm-sentinel pipeline [--only-if-new-round]` (skips live ingest when `DTMAPI_SUBSCRIPTION_KEY` is missing; `--only-if-new-round` checks Admin 0 against `state/latest_round.json` first for stateless cloud runners; runs ingest → silver → baseline → bootstrap model if needed → drift).
+- End-to-end pipeline: `uv run dtm-sentinel pipeline [--only-if-new-round]` (skips live ingest when `DTMAPI_SUBSCRIPTION_KEY` is missing; `--only-if-new-round` checks Admin 0 against `state/latest_round.json` first for stateless cloud runners; runs ingest → silver → baseline → rebuild the approved model if the store is empty → drift).
 - Static status page: `uv run dtm-sentinel site --out-dir _site` (writes `.nojekyll`, `index.html`, `health.json`, `pending.json`, and `states/<slug>.{html,json}` with relative links).
 - Notifications: `uv run dtm-sentinel notify [--site-url URL] [--failure MSG]` (posts to `ntfy.sh` using `NTFY_TOPIC`; skips cleanly when unset or no pending flags).
 - Workflows: `.github/workflows/ci.yml` (lint, format, mypy, pytest, site build, Docker smoke test), `scheduled-check.yml` (month-end + manual check, raw data in `/tmp`, 45-day keepalive, ntfy alerts), `pages.yml` (GitHub Pages deploy on `push` and `workflow_run`).

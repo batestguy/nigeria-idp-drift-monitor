@@ -20,7 +20,7 @@ from typing import Any
 import mlflow
 import pandas as pd
 
-from dtm_sentinel import audit, bronze, drift, train
+from dtm_sentinel import audit, baseline, bronze, drift, train
 
 RECORD = Path("models/approved.json")
 VERSION_TAG = "approved_version"  # on a rebuilt version: the number it has in the record
@@ -123,25 +123,51 @@ def rebuild(entry: dict[str, Any], silver_dir: Path, policy_path: Path) -> str:
     return local
 
 
-def restore(record: dict[str, Any], silver_dir: Path, policy_path: Path) -> None:
-    """Rebuild the previous and the production version, so `rollback` works here too."""
-    for name in ("previous", "production"):
-        if record.get(name):
-            train.promote(rebuild(record[name], silver_dir, policy_path))
+def restore(record: dict[str, Any], silver_dir: Path, policy_path: Path) -> str | None:
+    """Rebuild production, and the version before it so that `rollback` works here too.
+
+    Nothing is promoted until production is proven, so a failure never leaves the older version
+    in charge. The older one is a convenience: after a change of rule or scoring code it cannot
+    be rebuilt any more, which is reported but does not stop production. Returns that reason.
+    """
+    current = rebuild(record["production"], silver_dir, policy_path)
+    previous = problem = None
+    if record.get("previous"):
+        try:
+            previous = rebuild(record["previous"], silver_dir, policy_path)
+        except (train.ModelError, baseline.BaselineError) as exc:
+            problem = f"the previous version was not rebuilt, so rollback has no target: {exc}"
+            print(f"WARNING {problem}")
+    if previous is not None:
+        train.promote(previous)
+    train.promote(current)
+    return problem
 
 
-def made_with(version: str, record: dict[str, Any] | None, lineage_path: Path) -> dict[str, Any]:
-    """What a round report was made from: the exact model, and the survey data it was given."""
+def made_with(model: Any, record: dict[str, Any] | None, lineage_path: Path) -> dict[str, Any]:
+    """What a round report was made from: the exact model, and the survey data it was given.
+
+    The model is recognised by what it learned and its limits. Version numbers are not enough:
+    a rebuilt store counts from 1 again.
+    """
     lineage = json.loads(lineage_path.read_text("utf-8")) if lineage_path.exists() else {}
-    made: dict[str, Any] = {
-        "report_code_commit": lineage.get("git_commit"),
+    lock = Path("uv.lock")
+    stored = model.unwrap_python_model()
+    about: dict[str, Any] = {"fingerprint": fingerprint(stored.wobbles)}
+    for entry in filter(None, ((record or {}).get(name) for name in ("production", "previous"))):
+        limits = {name: entry["rule"][name] for name in stored.limits if name in entry["rule"]}
+        same_limits = {name: float(stored.limits[name]) for name in limits} == limits
+        if entry["fingerprint"] == about["fingerprint"] and same_limits:
+            names = ("version", "rule", "scoring_code_sha256", "git_commit")
+            about |= {name: entry[name] for name in names}
+            about["trained_with_uv_lock_sha256"] = entry["uv_lock_sha256"]
+            break
+    return {
+        "model": about,
         "input_data_fingerprint": lineage.get("bronze", {}).get("fingerprint"),
+        "report_code_commit": lineage.get("git_commit"),
+        "report_uv_lock_sha256": text_hash(lock) if lock.exists() else None,
     }
-    entry = (record or {}).get("production")
-    if entry and entry["version"] == version:
-        names = ("fingerprint", "rule", "scoring_code_sha256", "uv_lock_sha256", "git_commit")
-        made["model"] = {name: entry[name] for name in names}
-    return made
 
 
 @dataclass(frozen=True)
@@ -169,10 +195,10 @@ def drill(
     if (scratch / "mlflow.db").exists():
         raise train.ModelError(f"{scratch} already holds a model store; use an empty folder")
     train.connect(scratch)
-    restore(record, silver_dir, policy_path)
+    problem = restore(record, silver_dir, policy_path)
     model, version, until = drift.production()
     reports = drift.check(gold_dir, model, version, until, scratch / "reports", scratch / "log")
-    differences, flags = [], 0
+    differences, flags = [problem] if problem else [], 0
     for report in reports:
         name = f"{bronze.slug(report.operation)}/round-{report.round:03d}.json"
         if not (published / name).exists():
@@ -190,7 +216,7 @@ def drill(
             if old.get(key) != new.get(key)
         ]
     back = None
-    if record.get("previous"):
+    if record.get("previous") and not problem:
         train.rollback()
         _, back, _ = drift.production()
         if back != record["previous"]["version"]:

@@ -160,7 +160,7 @@ def run_pipeline(
         mlflow_dir, silver_dir, policy_path, record_path, bootstrap
     )
     record = None if bootstrapped else approved.read(record_path)
-    made_with = approved.made_with(version, record, lineage_path)
+    made_with = approved.made_with(model, record, lineage_path)
     reports = drift.check(gold_dir, model, version, until, reports_dir, log_path, made_with)
     flags_opened = sum(len(r.opened) for r in reports)
     if bootstrapped is not None:

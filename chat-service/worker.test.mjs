@@ -89,6 +89,8 @@ test('one visitor can start two conversations a day and cannot block others', as
   assert.equal((await ask(crypto.randomUUID())).error, 'visitor');
   assert.equal((await ask(first, 1)).status, 200, 'a started conversation can finish');
   assert.equal((await ask(crypto.randomUUID(), 0, {ip: '192.0.2.2'})).status, 200);
+  open();
+  assert.equal((await ask(crypto.randomUUID())).error, 'visitor', 'still counted after a restart');
 });
 
 test('all visitors together can start twelve conversations a day', async () => {
@@ -101,7 +103,7 @@ test('all visitors together can start twelve conversations a day', async () => {
 
 test('the lifetime cap holds under a rush and after a restart', async () => {
   for (let i = 0; i < 140; i++)
-    db.prepare('INSERT INTO calls(session,turn) VALUES (?,0)').run('old-' + i);
+    db.prepare('INSERT INTO calls VALUES (?,0)').run('old-' + i);
   const day = n => '2999-01-' + String(n + 10);
   const results = await Promise.all(Array.from({length: 20}, (_, i) =>
     trial.reserve(crypto.randomUUID(), 0, 'visitor-' + i, day(i))));
@@ -112,19 +114,24 @@ test('the lifetime cap holds under a rush and after a restart', async () => {
   assert.equal(used(), 149);
 });
 
-test('a ledger made by the earlier release keeps its count', async () => {
+test('a ledger made by the earlier release keeps its count, and that release can return', async () => {
   db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE calls(session TEXT, turn INTEGER, PRIMARY KEY(session,turn))');
   for (let i = 0; i < 149; i++) db.prepare('INSERT INTO calls VALUES (?,0)').run('old-' + i);
   open();
   assert.equal((await ask(crypto.randomUUID())).error, 'budget');
+  db.prepare('INSERT INTO calls VALUES (?,?)').run('written-by-the-old-release', 0);
 });
 
 test('the ledger holds no message text and no address', async () => {
   await ask(crypto.randomUUID(), 0, {ip: '203.0.113.77', messages: [{role: 'user', content: 'my secret'}]});
-  const stored = JSON.stringify(db.prepare('SELECT * FROM calls').all());
+  const starts = db.prepare('SELECT * FROM starts').all();
+  const stored = JSON.stringify([db.prepare('SELECT * FROM calls').all(), starts]);
   assert.doesNotMatch(stored, /secret|203\.0|message/);
-  assert.deepEqual(Object.keys(db.prepare('SELECT * FROM calls').get()), ['session', 'turn', 'day']);
+  assert.deepEqual(Object.keys(db.prepare('SELECT * FROM calls').get()), ['session', 'turn']);
+  assert.ok(starts.length === 1 && starts[0].visitor < 65536);
+  await trial.reserve(crypto.randomUUID(), 0, 'x', '2999-01-01');
+  assert.deepEqual(db.prepare('SELECT DISTINCT day FROM starts').all().map(r => r.day), ['2999-01-01']);
 });
 
 test('provider failures are reported safely and still count against the cap', async () => {
