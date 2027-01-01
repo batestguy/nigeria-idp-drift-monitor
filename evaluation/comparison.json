@@ -1,0 +1,85 @@
+{
+  "rule_consistency": {
+    "rows_compared": 2445,
+    "not_scored": 96,
+    "different_answers": 0
+  },
+  "against_biggest_change": [
+    {
+      "series": "Lake Chad Basin Crisis",
+      "rounds": [
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52
+      ],
+      "scored": 856,
+      "flags_each": 45,
+      "flagged_by_both": 18,
+      "ours": {
+        "share_in_larger_half_of_areas": 0.644,
+        "median_change_percent": 40.3,
+        "next_round_known": 38,
+        "change_held": 36,
+        "share_held": 0.947,
+        "interval_95": [
+          0.827,
+          0.985
+        ]
+      },
+      "simple": {
+        "share_in_larger_half_of_areas": 0.911,
+        "median_change_percent": 13.8,
+        "next_round_known": 38,
+        "change_held": 37,
+        "share_held": 0.974,
+        "interval_95": [
+          0.865,
+          0.995
+        ]
+      }
+    },
+    {
+      "series": "North Central and North West",
+      "rounds": [
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "scored": 1378,
+      "flags_each": 65,
+      "flagged_by_both": 24,
+      "ours": {
+        "share_in_larger_half_of_areas": 0.631,
+        "median_change_percent": 78.6,
+        "next_round_known": 59,
+        "change_held": 47,
+        "share_held": 0.797,
+        "interval_95": [
+          0.677,
+          0.88
+        ]
+      },
+      "simple": {
+        "share_in_larger_half_of_areas": 0.923,
+        "median_change_percent": 66.5,
+        "next_round_known": 59,
+        "change_held": 45,
+        "share_held": 0.763,
+        "interval_95": [
+          0.64,
+          0.853
+        ]
+      }
+    }
+  ]
+}
