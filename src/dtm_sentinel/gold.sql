@@ -146,11 +146,19 @@ CREATE TABLE backtest AS
 WITH judged AS (
     SELECT operation, admin_level, round, idps, prev_idps, m.*
     FROM tolerances
+    -- The expected figure is stated, not worked back from the error: logs treat 0 as 1, so
+    -- working back would miss a fall to zero that the alert rule catches.
     CROSS JOIN LATERAL (VALUES
-        ('last_value', log_change, wobble),
-        ('last_value_sqrt', log_change, greatest(sqrt_wobble, getvariable('min_wobble'))),
-        ('trend', trend_error, greatest(trend_wobble, getvariable('min_wobble')))
-    ) AS m (method, error, tolerance)
+        ('last_value', log_change, wobble, prev_idps),
+        (
+            'last_value_sqrt', log_change,
+            greatest(sqrt_wobble, getvariable('min_wobble')), prev_idps
+        ),
+        (
+            'trend', trend_error, greatest(trend_wobble, getvariable('min_wobble')),
+            greatest(idps, 1) / exp(trend_error)
+        )
+    ) AS m (method, error, tolerance, expected)
     WHERE past_errors >= getvariable('min_changes')
 )
 SELECT
@@ -160,7 +168,7 @@ SELECT
     avg(abs(error)) AS mean_error,
     avg(CAST(
         abs(error / tolerance) > getvariable('wobbles')
-        AND abs(idps - idps / exp(error)) >= getvariable('min_people')
+        AND abs(idps - expected) >= getvariable('min_people')
     AS INTEGER)) AS alert_rate
 FROM judged
 GROUP BY ALL

@@ -246,9 +246,11 @@ def test_drift_status_reflects_live_audit_decision_and_note(public_dir: dict[str
     assert body["pending_review"] == 0
     flag = body["flagged"][0]
     assert flag["review"] == "CONFIRMED"
-    assert flag["decision"]["by"] == "officer-1"
-    assert flag["decision"]["reason"] == "matches field dispatch"
-    assert flag["notes"][0]["by"] == "officer-2"
+    assert set(flag["decision"]) == {"at"} and set(flag["notes"][0]) == {"at"}
+    for path in ("/", "/health", "/pending", "/drift-status/Borno", "/states/Borno"):
+        text = client.get(path).text
+        for secret in ("officer-1", "officer-2", "field dispatch", "state team"):
+            assert secret not in text, path
 
 
 def test_pending_lists_filters_and_updates_after_review(public_dir: dict[str, Path]) -> None:

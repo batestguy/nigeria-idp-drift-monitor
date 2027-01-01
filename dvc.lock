@@ -48,8 +48,8 @@ stages:
       size: 3893
     - path: src/dtm_sentinel/gold.sql
       hash: md5
-      md5: fe580c02eb1925b313ba484e2d9e8086
-      size: 7506
+      md5: f82e6640e2eca13b2d9244bc7e96bf54
+      size: 7802
     outs:
     - path: baseline.json
       hash: md5

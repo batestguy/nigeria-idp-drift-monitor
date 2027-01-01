@@ -16,21 +16,43 @@ const instruction = [
   'Use plain warm English, usually under 90 words. No markdown or links. Identify relevant places, dates and sources. Counts can reflect survey coverage or movement. Pending flags require review. Never infer a national total or cause from flags or headlines. Survey dates vary. The score divides log change by typical variation. Positive means rise and negative means fall.'
 ].join('\n');
 
-// A single persistent ledger for the public trial. No conversation text is stored.
+// Limits. A conversation has up to five calls, and each call reserves one cent.
+const TOTAL = 149;
+const PER_DAY = 12;      // new conversations a day, everyone together
+const PER_VISITOR = 2;   // new conversations a day from one address group
+
+// A single persistent ledger for the public trial. It stores random session IDs and turn numbers,
+// and no conversation text. For the daily limits it also stores one group number per conversation
+// started today. About 65,000 internet addresses share each of the 65,536 groups and the grouping
+// changes daily, so a number does not identify a visitor. Older days are deleted.
+// The calls table must stay as it is: earlier releases of this worker write to it too.
 export class Trial extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS calls(session TEXT, turn INTEGER, PRIMARY KEY(session,turn))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS starts(day TEXT, visitor INTEGER)');
   }
-  reserve(session, turn) {
+  async reserve(session, turn, address, day = new Date().toISOString().slice(0, 10)) {
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(day + '|' + address));
+    const visitor = new DataView(hash).getUint16(0);
     // Reserve a cent before each call, even on timeout. One cent covers the earlier summary.
     return this.ctx.storage.transactionSync(() => {
       const [counts] = this.sql.exec(
         'SELECT count(*) AS total, count(CASE WHEN session=? THEN 1 END) AS used FROM calls', session
       ).toArray();
-      if (counts.total >= 149) return 'budget';
+      if (counts.total >= TOTAL) return 'budget';
       if (counts.used >= 5 || counts.used !== turn) return 'session';
+      if (turn === 0) {
+        // Checked only at the start, so nobody is cut off in the middle of a conversation.
+        this.sql.exec('DELETE FROM starts WHERE day<>?', day);
+        const [today] = this.sql.exec(
+          'SELECT count(*) AS everyone, count(CASE WHEN visitor=? THEN 1 END) AS mine FROM starts', visitor
+        ).toArray();
+        if (today.everyone >= PER_DAY) return 'today';
+        if (today.mine >= PER_VISITOR) return 'visitor';
+        this.sql.exec('INSERT INTO starts VALUES (?,?)', day, visitor);
+      }
       this.sql.exec('INSERT INTO calls VALUES (?,?)', session, turn);
       return 'ok';
     });
@@ -75,7 +97,8 @@ export default {
       if (new TextEncoder().encode(body).length > 22000) return reply(413, {error:'size'});
       stage = 'ledger';
       const trial = env.TRIAL.getByName('shared-trial-v1');
-      const gate = await trial.reserve(input.session, (messages.length - 1) / 2);
+      const gate = await trial.reserve(
+        input.session, (messages.length - 1) / 2, request.headers.get('CF-Connecting-IP') ?? '');
       if (gate !== 'ok') return reply(429, {error:gate});
       stage = 'provider';
       const upstream = await fetch('https://api.deepseek.com/chat/completions', {

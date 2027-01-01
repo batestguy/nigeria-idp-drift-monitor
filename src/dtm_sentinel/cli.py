@@ -1,6 +1,7 @@
 """Command line entry point."""
 
 import argparse
+import json
 import sys
 from datetime import date
 from pathlib import Path
@@ -68,6 +69,11 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("--reason", required=True, help="why, in a sentence")
     cmd.add_argument("--no-commit", action="store_true", help="write the event but do not commit")
     cmd.add_argument("--log", type=Path, default=Path("audit/events.jsonl"))
+    cmd.add_argument("--private-log", type=Path, help="default: private/reviews.jsonl")
+    cmd = commands.add_parser("history", help="show who decided a flag and why (private)")
+    cmd.add_argument("alert_id", help="a flag ID")
+    cmd.add_argument("--log", type=Path, default=Path("audit/events.jsonl"))
+    cmd.add_argument("--private-log", type=Path, help="default: private/reviews.jsonl")
     cmd = commands.add_parser("serve", help="serve read-only drift status and pending reviews")
     cmd.add_argument("--host", default="127.0.0.1")
     cmd.add_argument("--port", type=int, default=8000)
@@ -88,6 +94,36 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="check admin 0 against state first and exit early if no new round exists",
     )
+    cmd.add_argument("--approved", type=Path, default=Path("models/approved.json"))
+    cmd.add_argument(
+        "--bootstrap",
+        action="store_true",
+        help="first setup or demo only: train a starter model if none is in production",
+    )
+    commands.add_parser(
+        "record", help="write models/approved.json for the production version and the one before"
+    )
+    cmd = commands.add_parser(
+        "recovery-drill", help="rebuild production from the record, repeat the checks, roll back"
+    )
+    cmd.add_argument("scratch", type=Path, help="an empty folder for the throwaway model store")
+    cmd.add_argument("--fetch", action="store_true", help="fetch the data first (clean machine)")
+    cmd.add_argument("--data-dir", type=Path, default=Path("data"))
+    cmd.add_argument("--policy", type=Path, default=Path("policy.toml"))
+    cmd.add_argument("--approved", type=Path, default=Path("models/approved.json"))
+    cmd.add_argument("--reports-dir", type=Path, default=Path("reports"))
+    cmd = commands.add_parser("evaluate", help="check how useful the alerts are")
+    cmd.add_argument("what", choices=["compare", "worksheet", "summarise"])
+    cmd.add_argument("--folder", type=Path, help="private folder of the worksheet")
+    cmd.add_argument(
+        "--pilot", action="store_true", help="worksheet for the rounds seen before the protocol"
+    )
+    cmd.add_argument("--seed", type=int, help="random seed, written in the protocol beforehand")
+    cmd.add_argument("--silver-dir", type=Path, default=Path("data/silver"))
+    cmd.add_argument("--gold-dir", type=Path, default=Path("data/gold"))
+    cmd.add_argument("--reports-dir", type=Path, default=Path("reports"))
+    cmd.add_argument("--policy", type=Path, default=Path("policy.toml"))
+    cmd.add_argument("--out", type=Path, default=Path("evaluation/comparison.json"))
     cmd = commands.add_parser("site", help="build a static HTML/JSON status page for GitHub Pages")
     cmd.add_argument("--out-dir", type=Path, default=Path("_site"))
     cmd.add_argument("--reports-dir", type=Path, default=Path("reports"))
@@ -108,9 +144,13 @@ def main(argv: list[str] | None = None) -> int:
         "promote": _model,
         "rollback": _model,
         "models": _model,
+        "record": _model,
+        "recovery-drill": _drill,
+        "evaluate": _evaluate,
         "drift": _drift,
         "pending": _pending,
         "review": _review,
+        "history": _history,
         "serve": _serve,
         "pipeline": _pipeline,
         "site": _site,
@@ -139,12 +179,15 @@ def _baseline(args: argparse.Namespace) -> int:
 
 
 def _drift(args: argparse.Namespace) -> int:
-    from dtm_sentinel import audit, drift, train  # here: importing MLflow takes seconds
+    from dtm_sentinel import approved, audit, drift, train  # here: importing MLflow takes seconds
 
     try:
         train.connect()
         model, version, until = drift.production()
-        reports = drift.check(args.gold_dir, model, version, until, args.reports_dir, args.log)
+        made_with = approved.made_with(model, approved.read(), Path("lineage.json"))
+        reports = drift.check(
+            args.gold_dir, model, version, until, args.reports_dir, args.log, made_with
+        )
     except (drift.DriftError, train.ModelError, audit.AuditError) as exc:
         print(f"STOPPED: no report written, no flag opened.\n{exc}", file=sys.stderr)
         return EXIT_INVALID_DATA
@@ -183,12 +226,15 @@ def _review(args: argparse.Namespace) -> int:
 
     status = audit.CONFIRMED if args.confirm else audit.DISMISSED if args.dismiss else None
     try:
-        state = audit.review(args.alert_id, status, args.reviewer, args.reason, args.log)
+        state = audit.review(
+            args.alert_id, status, args.reviewer, args.reason, args.log, args.private_log
+        )
     except audit.AuditError as exc:
         print(f"STOPPED: {exc}", file=sys.stderr)
         return EXIT_INVALID_DATA
     what = "note added" if status is None else state
     print(f"{args.alert_id}: {what}, recorded in {args.log}.")
+    print(f"Reviewer and reason kept privately in {args.private_log or audit.PRIVATE}.")
     if not args.no_commit:
         failed = audit.commit(args.alert_id, what, args.log)
         if failed:
@@ -196,8 +242,25 @@ def _review(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _history(args: argparse.Namespace) -> int:
+    from dtm_sentinel import audit
+
+    try:
+        events = audit.history(args.alert_id, args.log, args.private_log)
+    except audit.AuditError as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return EXIT_INVALID_DATA
+    if not events:
+        print(f"STOPPED: no flag called {args.alert_id!r}", file=sys.stderr)
+        return EXIT_INVALID_DATA
+    for e in events:
+        who = e.get("by", "reviewer not on this machine")
+        print(f"{e['at']}  {e.get('status', 'note')}  {who}  {e.get('reason', '')}".rstrip())
+    return EXIT_OK
+
+
 def _model(args: argparse.Namespace) -> int:
-    from dtm_sentinel import mirror, train  # here, because importing MLflow takes seconds
+    from dtm_sentinel import approved, mirror, train  # here: importing MLflow takes seconds
 
     try:
         train.connect()
@@ -210,6 +273,9 @@ def _model(args: argparse.Namespace) -> int:
             print(f"Production is now version {train.promote(args.version)}.")
         elif args.command == "rollback":
             print(f"Production is back to version {train.rollback()}.")
+        if args.command in ("promote", "rollback", "record"):
+            approved.write()
+            print(f"Recorded in {approved.RECORD}; commit it so a clean machine can rebuild it.")
         elif args.command == "models":
             for row in train.versions():
                 print(f"version {row['version']}: data up to {row['until']} {row['aliases']}")
@@ -217,6 +283,85 @@ def _model(args: argparse.Namespace) -> int:
         print(f"STOPPED: {exc}", file=sys.stderr)
         return EXIT_INVALID_DATA
     return EXIT_OK
+
+
+def _evaluate(args: argparse.Namespace) -> int:
+    from dtm_sentinel import evaluate
+
+    try:
+        if args.what == "compare":
+            result: dict[str, Any] = {
+                "rule_consistency": evaluate.consistency(
+                    args.silver_dir, args.gold_dir, args.policy
+                ),
+                "against_biggest_change": evaluate.compare(args.gold_dir),
+            }
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            text = json.dumps(result, indent=2) + "\n"
+            args.out.write_text(text, encoding="utf-8", newline="\n")
+        elif args.folder is None or (args.what == "worksheet" and args.seed is None):
+            print("STOPPED: --folder is required, and --seed for a worksheet", file=sys.stderr)
+            return EXIT_INVALID_DATA
+        elif args.what == "worksheet":
+            result = dict(
+                evaluate.worksheet(
+                    args.gold_dir, args.reports_dir, args.folder, args.seed, pilot=args.pilot
+                )
+            )
+        else:
+            result = evaluate.summarise(args.folder)
+    except (evaluate.EvaluationError, baseline.BaselineError, OSError) as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return EXIT_INVALID_DATA
+    print(json.dumps(result, indent=2))
+    return EXIT_OK
+
+
+def _drill(args: argparse.Namespace) -> int:
+    from dtm_sentinel import approved, silver, train
+
+    try:
+        record = approved.read(args.approved)
+        if record is None:
+            raise train.ModelError(f"{args.approved} is missing; run `dtm-sentinel record`")
+        args.scratch.mkdir(parents=True, exist_ok=True)
+        if args.fetch:
+            load_dotenv(".env")
+            ingest(DtMSource(), args.scratch / "latest_round.json", args.data_dir / "bronze")
+            lineage = silver.build(
+                args.data_dir / "bronze", args.data_dir / "silver", args.scratch / "lineage.json"
+            )
+            print(f"Survey data fingerprint: {lineage['bronze']['fingerprint']}")
+            baseline.build(
+                args.data_dir / "silver",
+                args.data_dir / "gold",
+                args.policy,
+                args.scratch / "baseline.json",
+            )
+        found = approved.drill(
+            record,
+            args.data_dir / "silver",
+            args.data_dir / "gold",
+            args.policy,
+            args.reports_dir,
+            args.scratch,
+        )
+    except (ContractError, GateError, SilverError, baseline.BaselineError) as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return EXIT_INVALID_DATA
+    except train.ModelError as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return EXIT_INVALID_DATA
+    except SourceError as exc:
+        print(f"STOPPED: {exc}", file=sys.stderr)
+        return EXIT_SOURCE_FAILED
+    print(f"Rebuilt version {found.production}; its fingerprint matches the record.")
+    print(f"Published flags compared: {found.published_flags}.")
+    print(f"Rolled back to version {found.rolled_back_to}.")
+    for line in found.differences:
+        print(f"DIFFERENT {line}")
+    print("Drill failed." if found.differences else "Drill passed: no differences.")
+    return EXIT_INVALID_DATA if found.differences else EXIT_OK
 
 
 def _mirror(mirror: Any) -> int:
@@ -294,6 +439,8 @@ def _pipeline(args: argparse.Namespace) -> int:
             mlflow_dir=args.mlflow_dir,
             policy_path=args.policy,
             only_if_new_round=args.only_if_new_round,
+            record_path=args.approved,
+            bootstrap=args.bootstrap,
         )
     except (
         ContractError,

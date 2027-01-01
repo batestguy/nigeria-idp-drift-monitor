@@ -1,0 +1,43 @@
+{
+  "approved_at": "2027-01-01T10:13:03Z",
+  "production": {
+    "version": "4",
+    "data_until": "2026-02-27",
+    "areas_learned": 436,
+    "fingerprint": "c017f7fef9831354c426bc44a597998ed1f020e7711f71a7206c155800657195",
+    "rule": {
+      "window": 8.0,
+      "min_changes": 4.0,
+      "wobbles": 2.5,
+      "min_wobble": 0.05,
+      "min_people": 500.0
+    },
+    "scoring_code_sha256": "9ed29840d5511464d1bfd070fc7353aad09f1a6e7d724fbb7af04dc0612efa33",
+    "uv_lock_sha256": "f0093eb7f979ed6be4bb3c70b6f66992636f97d6e114ef8f84b8e65eb76f250c",
+    "git_commit": "a6955be21205046f73febed0778c4964b29e8320",
+    "dvc_bronze_md5": "92654b89d314d8165614c2cb6e262b31.dir",
+    "dvc_silver_md5": "160cfc3803a99aa3186a2327351a3068.dir",
+    "dtmapi_version": "0.2.1",
+    "python_version": "3.12.13"
+  },
+  "previous": {
+    "version": "3",
+    "data_until": "2026-03-31",
+    "areas_learned": 440,
+    "fingerprint": "5616ee714bda821525e54f5e05ab331b7741a6a7d171ca0472d7d88fd4803627",
+    "rule": {
+      "window": 8.0,
+      "min_changes": 4.0,
+      "wobbles": 2.5,
+      "min_wobble": 0.05,
+      "min_people": 500.0
+    },
+    "scoring_code_sha256": "9ed29840d5511464d1bfd070fc7353aad09f1a6e7d724fbb7af04dc0612efa33",
+    "uv_lock_sha256": "f0093eb7f979ed6be4bb3c70b6f66992636f97d6e114ef8f84b8e65eb76f250c",
+    "git_commit": "8a89b96050fe89804066c0b9d6cd991e3ddbb692",
+    "dvc_bronze_md5": "92654b89d314d8165614c2cb6e262b31.dir",
+    "dvc_silver_md5": "160cfc3803a99aa3186a2327351a3068.dir",
+    "dtmapi_version": "0.2.1",
+    "python_version": "3.12.13"
+  }
+}

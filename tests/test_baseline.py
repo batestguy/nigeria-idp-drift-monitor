@@ -130,6 +130,17 @@ def test_backtest_prefers_the_trend_only_on_trending_data(run):
     assert swinging["backtest_winner"] == "last_value"
 
 
+def test_backtest_counts_a_fall_to_zero_as_the_alert_rule_does(run):
+    """500 people to 0 is exactly the 500-person limit; 499 to 0 is just under it."""
+    for start, alerts in ((500, 1), (499, 0)):
+        features, _, report = run([start] * 12 + [0])
+        assert bool(features.loc[13, "alert"]) is bool(alerts)
+        (row,) = [
+            r for r in report["backtest"] if r["method"] == "last_value" and r["admin_level"] == 2
+        ]
+        assert round(row["alert_rate"] * row["cases"], 2) == alerts
+
+
 def test_trend_must_win_everywhere():
     def score(level, method, error):
         return {"operation": "A", "admin_level": level, "method": method, "median_error": error}

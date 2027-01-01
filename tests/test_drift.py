@@ -186,6 +186,7 @@ def test_commit_records_only_the_logbook(tmp_path, monkeypatch):
         "CONFIRMED",
         "audit/events.jsonl",
     ]
+    assert git("show", "--no-patch", "--format=%an %ae %cn %ce").count("test") == 0
     assert "other.txt" in git("diff", "--cached", "--name-only")
 
 
@@ -212,7 +213,12 @@ def test_decisions_are_appended_never_rewritten(tmp_path):
     assert after.startswith(before)
     events = audit.read(log)
     assert [e["event"] for e in events] == ["opened", "decided", "note"]
-    assert events[1]["by"] == "ann" and events[1]["at"].endswith("Z")
+    assert "by" not in events[1] and events[1]["at"].endswith("Z")
+    told = audit.history("x", log)
+    assert [(e.get("by"), e.get("reason")) for e in told[1:]] == [
+        ("ann", "matches field report"),
+        ("bob", "second look agrees"),
+    ]
     assert audit.states(events) == {"x": audit.CONFIRMED}
 
 
@@ -231,6 +237,24 @@ def test_bad_reviews_are_refused_and_change_nothing(tmp_path, alert, status, rev
     with pytest.raises(audit.AuditError):
         audit.review(alert, status, reviewer, reason, log)
     assert log.read_text(encoding="utf-8") == before
+
+
+def test_the_public_logbook_refuses_fields_that_are_not_approved(tmp_path):
+    log = opened_log(tmp_path)
+    before = log.read_bytes()
+    for extra in ({"reason": "why"}, {"by": "ann"}, {"note": "text"}):
+        with pytest.raises(audit.AuditError, match="not approved"):
+            audit.append({"event": "decided", "alert_id": "x", "status": "CONFIRMED"} | extra, log)
+    assert log.read_bytes() == before
+
+
+def test_git_ignores_the_private_review_file():
+    import subprocess
+
+    root = Path(__file__).parents[1]
+    done = subprocess.run(["git", "check-ignore", "private/reviews.jsonl"], cwd=root)
+    assert done.returncode == 0
+    assert "private/" in (root / ".dockerignore").read_text("utf-8").splitlines()
 
 
 def test_a_decision_is_final(tmp_path):

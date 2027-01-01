@@ -46,7 +46,7 @@ uv run dtm-sentinel review FLAG_ID --note    --reviewer YOUR_ID --reason "remark
 - **Dismiss**: likely a counting or coverage change, not real movement.
 - **Note**: adds context without closing the flag (or explains a correction to an earlier decision).
 
-Decisions are **final** and added to an append-only logbook (`audit/events.jsonl`). The status page shows updated decisions on refresh.
+Your name and reason stay private on this computer (`private/reviews.jsonl`; read them with `uv run dtm-sentinel history FLAG_ID`, and back that folder up). Decisions are **final** and added to an append-only public logbook (`audit/events.jsonl`). The status page shows updated decisions on refresh.
 
 ## Areas listed without a flag
 
@@ -74,6 +74,29 @@ Fill in local names and email addresses when handing over the service.
 | Too many or unexpected flags after a model change | A newly promoted model version is behaving differently from the last one | Roll back to the previous version: `uv run dtm-sentinel rollback`. Then check `uv run dtm-sentinel models`. |
 | "Model version learned from data up to ... which includes this round" | The active model already saw the round being checked, so no flags were opened | Ask the Pipeline Owner to promote a model trained before that round (`dtm-sentinel models`). |
 | Pipeline stops with "no version is in production" | No model version is marked `production` yet | Ask the Pipeline Owner to run `uv run dtm-sentinel promote`. |
+
+## Recovering the model on a clean computer
+
+The model file is never published. What is published is `models/approved.json`: the recipe and fingerprint of the production model and of the one before it. A clean computer fetches the survey history, rebuilds the model and compares fingerprints.
+
+**Practise it** (safe: it uses a throwaway folder and only reads the real records):
+
+```text
+uv run dtm-sentinel recovery-drill EMPTY_FOLDER            # on this computer
+uv run dtm-sentinel recovery-drill EMPTY_FOLDER --fetch --data-dir ANOTHER_EMPTY_FOLDER
+```
+
+The second form, or the **Recovery Drill** workflow in the GitHub **Actions** tab, starts from nothing and needs the DTM API key. A pass says `Drill passed: no differences.`
+
+| Message | Meaning | What to do |
+|---|---|---|
+| `the rebuilt model is not approved version N` | The survey history or the code is not what it was. Usually IOM corrected an old figure. Nothing was put into production. | Pipeline Owner: run `dtm-sentinel ingest --full`, look at the corrections, then train, check and promote a new version. |
+| `used the rule ..., but policy.toml says ...` | The alert limits were edited without approving a new model. | Undo the edit, or train and promote a new version. |
+| `no model is in production and there is no models/approved.json` | The record is missing. | Restore it from git. Do **not** use `--bootstrap`: that trains a stand-in and is only for a first setup or the demo. |
+
+`WARNING the previous version was not rebuilt` is not a failure: it happens after the rule or scoring code changes. Production works, but this computer has nothing to roll back to.
+
+`promote`, `rollback` and `record` rewrite `models/approved.json`. Commit it each time, otherwise the month-end check keeps using the earlier model.
 
 ## Running the self-contained container demo
 
