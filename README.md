@@ -4,6 +4,10 @@ An MLOps pipeline that watches International Organization for Migration (IOM) Di
 
 **Status:** All 8 stages are built and released (`v1.0.0`). Automated checks, month-end round detection, the static status page, and the container demo are all in place.
 
+**See it:** [three-minute demo](https://batestguy.github.io/nigeria-idp-drift-monitor/demo/) · [live monitor](https://batestguy.github.io/nigeria-idp-drift-monitor/). In the latest North-East round the total rose 1.5% while Gombi rose 80%; this pipeline puts that question in front of a person.
+
+**Built with:** Python, DuckDB, Parquet, DVC, MLflow, Databricks, Pydantic, FastAPI, Docker, GitHub Actions, Cloudflare Workers and Durable Objects, DeepSeek, ntfy, uv.
+
 **Improvement plan:** see [progress on the five steps](docs/improvement-plan.md) and the [assessment](docs/assessment.md), a self-assessed 86/100. Whether the alerts are accurate is still unknown: the [evaluation protocol](docs/evaluation-protocol.md) is ready and needs human reviewers. You can [try the dashboard in ten minutes](docs/user-test.md).
 
 **Scope fence**
