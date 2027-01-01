@@ -24,7 +24,7 @@ Short, dated record of project decisions that are not tool choices. Tool choices
 - **`README.md`:** Rewritten in the final Stage 8 order (what it does → architecture → quickstart → walkthrough → design decisions and trade-offs → reuse in another country → automation → limitations and attribution), with every metric traced to `lineage.json`, `baseline.json`, `reports/`, `audit/events.jsonl`, or `docs/decision-log.md`.
 - **`render.yaml`:** Optional read-only Render blueprint (free Docker web service reading only committed public records; stores nothing on Render's ephemeral disk). The primary always-on view remains GitHub Pages.
 
-**Still optional for the owner after v1.0.0.** Recording a 3-minute recruiter walkthrough video, archiving a Zenodo DOI, deploying the optional Render blueprint, and reviewing the 13 open flags.
+**Still optional for the owner after v1.0.0.** Recording a 3-minute walkthrough video, archiving a Zenodo DOI, deploying the optional Render blueprint, and reviewing the 13 open flags.
 
 ## 2026-12-27: stage 7 automation, static status page, and notifications
 
@@ -63,7 +63,7 @@ Short, dated record of project decisions that are not tool choices. Tool choices
 
 ## 2026-12-20: Databricks Free Edition replaces DagsHub for hosted runs (stage 4 step e)
 
-**What happened.** On 2026-12-20 DagsHub's sign-up page read "Registration is closed. New accounts cannot be created at this time." No announcement explaining it was found. Alternatives were compared (self-hosted MLflow on Hugging Face Spaces or Render with a free Neon database, Weights & Biases, Comet, Databricks). The owner chose Databricks Free Edition, partly because MLflow on Databricks is a widely recognised skill. Job-ad surveys put MLflow in just under a third of MLOps postings ([LevStack](https://levstack.io/en/blog/mlops-resume-keywords-ats-2026/), method unverified); no reliable count for Databricks was found.
+**What happened.** On 2026-12-20 DagsHub's sign-up page read "Registration is closed. New accounts cannot be created at this time." No announcement explaining it was found. Alternatives were compared (self-hosted MLflow on Hugging Face Spaces or Render with a free Neon database, Weights & Biases, Comet, Databricks). The owner chose Databricks Free Edition, partly because MLflow on Databricks is widely recognised.
 
 **Decision.** `dtm-sentinel mirror` (or `train --databricks`) copies finished local runs to the Databricks experiment `/Shared/dtm-sentinel`: settings, scores and tags only, plus `model_version`, `local_run_id` and `model_file = kept local` tags. No file is ever sent, so the model file and its per-area wobbles stay local, as the owner decided, even though the workspace need not be private. The local store stays the master copy, and the registry with its `candidate` / `production` aliases stays local, because Unity Catalog aliases need an uploaded model. `mlflow.*` tags are not copied (they name the local Windows user and paths), except the run name. Databricks adds its own `mlflow.user` tag holding the login email, visible to anyone who can see the workspace.
 
@@ -92,7 +92,7 @@ North-East gaps have lengthened: mostly 2 months in 2015 to 2018, 3 to 8 months 
 
 ## 2026-12-19: stage 4 built locally (steps a to c), three versions registered
 
-**What exists.** `dtm-sentinel train [--until DATE]`, `promote [VERSION]`, `rollback` and `models` (`train.py`, with the model itself in `change_score.py`). Versions 1, 2 and 3 were trained from commit `8a89b96` with the cut-offs planned below. The owner then practised on the real store: promoted version 2, promoted version 3, rolled back to 2, and promoted 3 again. Version 3 now holds both `candidate` and `production`. Step d (tour of the MLflow screen) was finished on 2026-12-20; step e (DagsHub) remains.
+**What exists.** `dtm-sentinel train [--until DATE]`, `promote [VERSION]`, `rollback` and `models` (`train.py`, with the model itself in `change_score.py`). Versions 1, 2 and 3 were trained from commit `8a89b96` with the cut-offs planned below. The owner then ran the drill on the real store: promoted version 2, promoted version 3, rolled back to 2, and promoted 3 again. Version 3 now holds both `candidate` and `production`. Step d (tour of the MLflow screen) was finished on 2026-12-20; step e (DagsHub) remains.
 
 **Choices made while building.**
 - **The model file holds only each area's wobble, not its latest figure.** The caller passes the previous and the new figure. Less to leak, but it is still per-area information derived from DTM data, so `train` only writes to the local store.
@@ -118,7 +118,7 @@ State alerts were identical. Frozen limits raised as many alerts or somewhat mor
 **Decisions (owner approved).**
 
 1. **The model is the stage 3 change score**, not an isolation forest. What it "learns" is each area's usual wobble. Why: there is no list of confirmed events, so nothing could show that a forest is better, and a reviewer needs a reason they can read ("3 times this area's normal"). A forest may be added later as a comparison only.
-2. **MLflow runs locally first, DagsHub is connected afterwards.** Nothing can leak while what is safe to share is being settled, and the tool is learned before the hosting. Cost: the versions must be logged again to DagsHub. Alternatives considered: DagsHub from the start, Weights & Biases, a self-hosted server.
+2. **MLflow runs locally first, DagsHub is connected afterwards.** Nothing can leak while what is safe to share is being settled, and the setup is proven locally before the hosting. Cost: the versions must be logged again to DagsHub. Alternatives considered: DagsHub from the start, Weights & Biases, a self-hosted server.
 3. **Three versions, separated by what they are allowed to know.** Each uses only rounds with a reporting date up to its cut-off, and is then run on the later rounds it has not seen.
 
 | Version | Data up to | Last round used (North-East / North-Central and North-West) | Later rounds to test on |
