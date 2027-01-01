@@ -2,9 +2,9 @@
 
 An MLOps pipeline that watches International Organization for Migration (IOM) Displacement Tracking Matrix (DTM) figures on internally displaced people in Nigeria, flags unusual round-to-round changes per state and local government area (LGA), and routes every alert to a human reviewer.
 
-**Status:** All 8 stages are built and verified locally (ready for `v1.0.0`). Automated checks, month-end round detection, the static status page, and the container demo are all in place.
+**Status:** All 8 stages are built and released (`v1.0.0`). Automated checks, month-end round detection, the static status page, and the container demo are all in place.
 
-**Improvement plan:** see [progress on the five steps](docs/improvement-plan.md) and the [assessment](docs/assessment.md). Whether the alerts are accurate is still unknown: the [evaluation protocol](docs/evaluation-protocol.md) is ready and needs human reviewers. You can [try the dashboard in ten minutes](docs/user-test.md).
+**Improvement plan:** see [progress on the five steps](docs/improvement-plan.md) and the [assessment](docs/assessment.md), a self-assessed 86/100. Whether the alerts are accurate is still unknown: the [evaluation protocol](docs/evaluation-protocol.md) is ready and needs human reviewers. You can [try the dashboard in ten minutes](docs/user-test.md).
 
 **Scope fence**
 - **Not a forecasting model.** The deliverable is a monitored, auditable drift detector. The expected value used inside the alert rule is never published as a prediction.

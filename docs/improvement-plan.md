@@ -1,18 +1,18 @@
 # DTM Sentinel improvement plan
 
-**Next session starts with Step 1 only.** List the fields currently made public and identify the evidence for permission to share each one. Start with the [publication decision](decision-log.md), [review guide](review-guide.md) and [public site generator](../src/dtm_sentinel/site.py). Keep private correspondence and raw records out of this repository.
+**What is left needs people.** Reviewers must judge the next round, outside users must try the page, and IOM must answer about the North Central and North West series. Keep private correspondence and raw records out of this repository.
 
-The [31 December 2026 assessment](assessment.md) scored revision `9d0f963` at **79/100**. This is a project review score. Detection accuracy is still unknown. The aim is to demonstrate safe publication, useful alerts and repeatable operations. Reassess against the same rubric once the work is complete.
+The [31 December 2026 assessment](assessment.md) scored revision `9d0f963` at **79/100**. This is a project review score. Detection accuracy is still unknown. The aim is to demonstrate safe publication, useful alerts and repeatable operations. The [reassessment of 1 January 2027](assessment.md#reassessment-1-january-2027) gives **86/100** on the same rubric.
 
 ## Progress
 
 | Step | Outcome | Status | Evidence |
 |---|---|---|---|
-| 1 | Confirm publication rights and protect reviewers | Next | Pending |
-| 2 | Measure useful alerts and missed changes | Planned | Pending |
-| 3 | Reproduce and restore a production model | Planned | Pending |
-| 4 | Test Amina's answers and protect the trial allowance | Planned | Pending |
-| 5 | Test the dashboard with intended users | Planned | Pending |
+| 1 | Confirm publication rights and protect reviewers | Reviewer privacy done 2027-01-01. Rights: North-East supported by a licence; **North Central and North West blocked**, no reply from IOM | [Publication record](publication-record.md), commits `3a5d9f1`, `71ca513` |
+| 2 | Measure useful alerts and missed changes | Tools, frozen protocol and comparison done 2027-01-01. **Accuracy open:** no human has judged a case | [Protocol](evaluation-protocol.md), [comparison](../evaluation/comparison.json) |
+| 3 | Reproduce and restore a production model | Done 2027-01-01. Reports carry full links from the next round on | [Clean-machine drill](https://github.com/batestguy/nigeria-idp-drift-monitor/actions/runs/53127812135), [runbook](runbook.md) |
+| 4 | Test Amina's answers and protect the trial allowance | Done 2027-01-01. One live run of the questions so far | [Saved answers](../evaluation/amina-2027-01-01.json), `chat-service/worker.test.mjs` |
+| 5 | Test the dashboard with intended users | Machine checks done 2027-01-01. **Blocked:** no outside person has tried it | [User test](user-test.md) |
 
 Work through one step at a time. At each handoff, update the row with the status, date, evidence link and commit. Record any unresolved question and the next action below the table. Stop after the current step so the owner can review the result. If external evidence is missing, mark the step blocked and say exactly what is missing.
 

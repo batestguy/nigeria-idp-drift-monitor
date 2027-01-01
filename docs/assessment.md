@@ -35,3 +35,22 @@ I used [Google's MLOps architecture guide](https://docs.cloud.google.com/archite
 Follow the [improvement plan](improvement-plan.md) one step at a time.
 
 Freeze the current rule before the next release. Have reviewers assess all alerts and a stratified random sample of unflagged areas using independent evidence. Keep inconclusive reviews separate. Report the fraction of alerts judged useful, uncertainty, review time and missed cases with sampling weights. Compare the result with a simple fixed-change rule at the same workload. Retain the exact input vintage and model for each round.
+
+## Reassessment, 1 January 2027
+
+Revision `71ca513` | **86/100**, up from 79
+
+Same rubric and maximum points. A separate AI review agent scored the work at 83 before its findings were fixed, and named three further points it would give once shown: removing reviewer names from review commits, a recovery drill on a clean machine, and lasting chat limits in the live service. All three were then shown. That reviewer did not score the final version, and it is the same kind of AI that did the work, so this is not an independent audit.
+
+| Area | Before | Now | Why, and what would earn the rest |
+|---|---:|---:|---|
+| Purpose and scope | 9 | 9/10 | Unchanged. Needs evidence of use by outside people. |
+| Data quality and traceability | 17 | 17/20 | Future reports name their exact model and data, and two North-East rounds match IOM's public files. The two published reports predate this, and there is still no archive of history as first released. |
+| Statistical evidence | 14 | 15/20 | The live and historical rules agree on 2,445 cases, and the rule was compared with a simple one at equal workload. It was not shown to be better at finding lasting changes. Nobody has judged an alert. |
+| Engineering and operations | 18 | 19/20 | An empty machine rebuilt the approved model and repeated 13 flags ([drill](https://github.com/batestguy/nigeria-idp-drift-monitor/actions/runs/53127812135)). Needs a real new round handled this way. |
+| Communication and usability | 9 | 9/10 | Survey age opens the page and automated accessibility checks are clean. Needs tests with people. |
+| AI reliability and spending | 7 | 9/10 | 15 fixed questions, 13 offline tests and daily limits that are working live. One run only, and someone with many addresses could still use up the trial. |
+| Publication and review governance | 5 | 8/10 | Reviewer names and reasons stay private, and every public field is listed. IOM has not permitted the North Central and North West figures. |
+| **Total** | **79** | **86/100** | |
+
+Alert accuracy is still unknown. Most of the remaining points need reviewers, users and IOM, not more code.
