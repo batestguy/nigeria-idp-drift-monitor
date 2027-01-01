@@ -12,7 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Working style
 
-The owner is an MLOps expert with a statistics and data-science background. Records here are also read by people outside the field, so for every decision and architecture piece, explain in plain words what it is, why it was chosen and what the alternative was (statistics analogies welcome). Pause for questions before big steps. Let the owner approve decisions one at a time.
+The owner is an applied statistician and data scientist who builds and runs MLOps pipelines. Records here are also read by people outside the field, so for every decision and architecture piece, explain in plain words what it is, why it was chosen and what the alternative was (statistics analogies welcome). Pause for questions before big steps. Let the owner approve decisions one at a time.
 
 ## Scope fence (do not drift past it)
 
